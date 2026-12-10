@@ -13,13 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 import io.github.tejesh_zephaniah.folio.data.model.Book
+import io.github.tejesh_zephaniah.folio.reader.components.LiquidReaderSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookOverflowBottomSheet(
     book: Book?,
@@ -41,24 +42,13 @@ fun BookOverflowBottomSheet(
     onRemoveClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (book == null) return
+    var displayedBook by remember { mutableStateOf(book) }
+    if (book != null) displayedBook = book
+    val activeBook = displayedBook ?: return
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-            )
-        },
+    LiquidReaderSheet(
+        visible = book != null,
+        onDismiss = onDismiss,
         modifier = modifier
     ) {
         Column(
@@ -69,7 +59,7 @@ fun BookOverflowBottomSheet(
         ) {
             // Book Title Header
             Text(
-                text = book.title,
+                text = activeBook.title,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
@@ -78,7 +68,7 @@ fun BookOverflowBottomSheet(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = book.author,
+                text = activeBook.author,
                 fontSize = 13.sp,
                 color = FolioTheme.extendedColors.textSecondary,
                 maxLines = 1,
@@ -96,7 +86,7 @@ fun BookOverflowBottomSheet(
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {
                         onDismiss()
-                        onRenameClick(book)
+                        onRenameClick(activeBook)
                     }
                     .padding(vertical = 14.dp, horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -110,14 +100,14 @@ fun BookOverflowBottomSheet(
             }
 
             // Option 2: Mark as read / Mark as unread
-            val readToggleText = if (book.isFinished) "Mark as unread" else "Mark as read"
+            val readToggleText = if (activeBook.isFinished) "Mark as unread" else "Mark as read"
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {
                         onDismiss()
-                        onToggleReadStatus(book)
+                        onToggleReadStatus(activeBook)
                     }
                     .padding(vertical = 14.dp, horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -136,7 +126,7 @@ fun BookOverflowBottomSheet(
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {
                         onDismiss()
-                        onRemoveClick(book)
+                        onRemoveClick(activeBook)
                     }
                     .padding(vertical = 14.dp, horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically

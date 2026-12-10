@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,8 +49,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -62,7 +65,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioReaderTheme
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 import io.github.tejesh_zephaniah.folio.core.storage.BookRepository
@@ -249,12 +261,19 @@ fun ReaderScreen(
     val bottomClearance = footerClearance + 6.dp
 
     FolioReaderTheme(readerTheme) {
+        val readerBackdrop = rememberLayerBackdrop()
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(currentBgColor)
                 .safeDrawingPadding()
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(readerBackdrop)
+                    .background(currentBgColor)
+            )
             if (importedBook != null) {
                 ReadiumReaderContainer(
                     bookFile = File(importedBook.filePath),
@@ -267,7 +286,11 @@ fun ReaderScreen(
                         val page = ctrl?.pageOf(loc)
                         if (ctrl != null && page != null) {
                             totalPages = ctrl.totalPages
-                            currentPage = page.coerceIn(1, totalPages)
+                            val clamped = page.coerceIn(1, totalPages)
+                            if (clamped != currentPage) {
+                                isThemeMenuVisible = false
+                            }
+                            currentPage = clamped
                             lastCountedPage = currentPage
                         }
                         repository.updateProgress(
@@ -337,6 +360,7 @@ fun ReaderScreen(
                 }
             }
 
+            CompositionLocalProvider(LocalLiquidBackdrop provides readerBackdrop) {
             // Reader Top Bar
             ReaderTopBar(
                 bookTitle = book.title,
@@ -398,12 +422,40 @@ fun ReaderScreen(
                     exit = fadeOut() + slideOutVertically { it },
                     modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                        tonalElevation = 12.dp,
-                        shadowElevation = 16.dp,
-                        border = BorderStroke(1.dp, FolioTheme.extendedColors.textSecondary.copy(alpha = 0.18f))
+                    val pickerShape = RoundedCornerShape(28.dp)
+                    val pickerColors = MaterialTheme.colorScheme
+                    val isLightPicker = pickerColors.background.luminance() >= 0.45f
+                    Box(
+                        modifier = Modifier
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = pickerShape,
+                                clip = false,
+                                ambientColor = Color.Black.copy(alpha = 0.30f),
+                                spotColor = Color.Black.copy(alpha = 0.40f)
+                            )
+                            .drawBackdrop(
+                                backdrop = readerBackdrop,
+                                shape = { pickerShape },
+                                effects = {
+                                    vibrancy()
+                                    blur(11f.dp.toPx())
+                                    lens(10f.dp.toPx(), 16f.dp.toPx())
+                                },
+                                highlight = {
+                                    Highlight.Default.copy(
+                                        alpha = if (isLightPicker) 0.34f else 0.18f,
+                                        width = 0.7.dp,
+                                        blurRadius = 0.9.dp
+                                    )
+                                },
+                                shadow = {
+                                    Shadow(radius = 12.dp, alpha = if (isLightPicker) 0.14f else 0.30f)
+                                },
+                                onDrawSurface = {
+                                    drawRect(pickerColors.surface.copy(alpha = if (isLightPicker) 0.78f else 0.80f))
+                                }
+                            )
                     ) {
                         Row(
                             modifier = Modifier
@@ -563,6 +615,7 @@ fun ReaderScreen(
                     }
                 }
             )
+            }
         }
     }
 }

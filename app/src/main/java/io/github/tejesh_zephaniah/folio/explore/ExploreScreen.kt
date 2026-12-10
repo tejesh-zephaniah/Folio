@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,7 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -51,7 +55,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.data.model.Book
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -447,19 +458,68 @@ internal fun ExploreScreen(
 
 @Composable
 internal fun ExploreMessage(notice: ExploreNotice, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 5.dp
-    ) {
-        Text(
-            notice.text,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val pillShape = CircleShape
+    if (liquidBackdrop != null) {
+        val colors = MaterialTheme.colorScheme
+        val isLight = colors.background.luminance() >= 0.45f
+        Box(
+            modifier = modifier
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .shadow(
+                    elevation = 10.dp,
+                    shape = pillShape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.28f),
+                    spotColor = Color.Black.copy(alpha = 0.36f)
+                )
+                .drawBackdrop(
+                    backdrop = liquidBackdrop,
+                    shape = { pillShape },
+                    effects = {
+                        vibrancy()
+                        blur(10f.dp.toPx())
+                        lens(10f.dp.toPx(), 16f.dp.toPx())
+                    },
+                    highlight = {
+                        Highlight.Default.copy(
+                            alpha = if (isLight) 0.34f else 0.18f,
+                            width = 0.7.dp,
+                            blurRadius = 0.9.dp
+                        )
+                    },
+                    shadow = {
+                        Shadow(radius = 8.dp, alpha = if (isLight) 0.12f else 0.28f)
+                    },
+                    onDrawSurface = {
+                        drawRect(colors.surface.copy(alpha = if (isLight) 0.74f else 0.78f))
+                    }
+                )
+        ) {
+            Text(
+                notice.text,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    } else {
+        Surface(
+            modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            shape = pillShape,
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 5.dp
+        ) {
+            Text(
+                notice.text,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

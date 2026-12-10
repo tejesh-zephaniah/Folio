@@ -1,6 +1,7 @@
 package io.github.tejesh_zephaniah.folio.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,14 +30,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioBookBadgeIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioLibraryIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassSurface
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.TactileBookCover
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.kyant.LiquidButton
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 import io.github.tejesh_zephaniah.folio.data.model.Book
 
@@ -47,8 +54,18 @@ fun HomeScreen(
     onBookOpen: (Book) -> Unit,
     onBookOptions: (Book) -> Unit,
     onNavigateToLibrary: () -> Unit,
+    onNavigateToExplore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val liquidGlassBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
+            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+        )
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -95,6 +112,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
+                            .border(1.dp, liquidGlassBorder, RoundedCornerShape(20.dp))
                             .combinedClickable(
                                 onClick = { onBookOpen(continueReadingBook) },
                                 onLongClick = { onBookOptions(continueReadingBook) },
@@ -171,14 +189,32 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
 
                                 // Progress bar
-                                Box(
+                                val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val liquidGlassBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
+            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+        )
+    )
+
+    Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(5.dp)
                                         .clip(CircleShape)
                                         .background(FolioTheme.extendedColors.textTertiary.copy(alpha = 0.2f))
                                 ) {
-                                    Box(
+                                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val liquidGlassBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
+            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+        )
+    )
+
+    Box(
                                         modifier = Modifier
                                             .fillMaxWidth((continueReadingBook.progressPercentage / 100f).coerceIn(0.05f, 1f))
                                             .height(5.dp)
@@ -190,28 +226,61 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(14.dp))
 
                                 // Resume Action Pill
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(FolioTheme.extendedColors.textPrimary)
-                                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = "Resume",
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = FolioTheme.extendedColors.glassBackground
-                                    )
+                                val liquidBackdrop = LocalLiquidBackdrop.current
+                                if (liquidBackdrop != null) {
+                                    LiquidButton(
+                                        onClick = { onBookOpen(continueReadingBook) },
+                                        backdrop = liquidBackdrop,
+                                        tint = FolioTheme.extendedColors.accent,
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(
+                                            text = "Resume",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White
+                                        )
+                                    }
+                                } else {
+                                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val liquidGlassBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
+            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+        )
+    )
+
+    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(FolioTheme.extendedColors.textPrimary)
+                                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Resume",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = FolioTheme.extendedColors.glassBackground
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(18.dp))
+
+                ExploreSpotlightSection(
+                    glassBorder = liquidGlassBorder,
+                    isDark = isDark,
+                    onNavigateToExplore = onNavigateToExplore
+                )
 
                 // Recently Read Section
                 if (recentlyReadBooks.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(20.dp))
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -276,7 +345,16 @@ fun HomeScreen(
                 }
             } else {
                 // Empty Reading History State
-                Box(
+                val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val liquidGlassBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
+            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+        )
+    )
+
+    Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 64.dp),
@@ -286,7 +364,16 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Box(
+                        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val liquidGlassBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
+            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+        )
+    )
+
+    Box(
                             modifier = Modifier
                                 .size(72.dp)
                                 .clip(CircleShape)
@@ -325,6 +412,131 @@ fun HomeScreen(
                             Text(
                                 text = "Browse Library",
                                 fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                ExploreSpotlightSection(
+                    glassBorder = liquidGlassBorder,
+                    isDark = isDark,
+                    onNavigateToExplore = onNavigateToExplore
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExploreSpotlightSection(
+    glassBorder: Brush,
+    isDark: Boolean,
+    onNavigateToExplore: () -> Unit
+) {
+    val accent = FolioTheme.extendedColors.accent
+    val cardShape = RoundedCornerShape(20.dp)
+    val ambientGlow = Brush.linearGradient(
+        colors = listOf(
+            accent.copy(alpha = if (isDark) 0.16f else 0.11f),
+            Color.Transparent,
+            accent.copy(alpha = if (isDark) 0.08f else 0.05f)
+        )
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "EXPLORE",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            color = FolioTheme.extendedColors.textSecondary
+        )
+
+        GlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .border(1.dp, glassBorder, cardShape)
+                .combinedClickable(onClick = onNavigateToExplore),
+            shape = cardShape,
+            elevation = 8.dp
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ambientGlow)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = if (isDark) 0.24f else 0.14f))
+                            .border(0.85.dp, glassBorder, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FolioBookBadgeIcon(
+                            tint = accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = "Discover New Books",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = FolioTheme.extendedColors.textPrimary
+                        )
+                        Text(
+                            text = "Browse, preview & add straight to your library.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FolioTheme.extendedColors.textSecondary
+                        )
+                    }
+
+                    val liquidBackdrop = LocalLiquidBackdrop.current
+                    if (liquidBackdrop != null) {
+                        LiquidButton(
+                            onClick = onNavigateToExplore,
+                            backdrop = liquidBackdrop,
+                            tint = accent.copy(alpha = 0.92f),
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Explore →",
+                                color = Color.White,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onNavigateToExplore,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Explore →",
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }

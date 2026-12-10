@@ -221,9 +221,9 @@ internal class EpubPageCurl(
                     active.value?.takeUnless { it.release.isCompleted }?.let { turn ->
                         val distance = if (turn.fromRight) startX - event.x else event.x - startX
                         val fastSwipe = event.eventTime - startAt <= 230L
-                        val threshold = if (fastSwipe) 0.13f else 0.28f
+                        val threshold = if (fastSwipe) 0.20f else 0.36f
                         val required = turn.rightGrab?.let {
-                            minOf(turn.width * threshold, (turn.width * it.x * 0.64f).coerceAtLeast(touchSlop * 2f))
+                            minOf(turn.width * threshold, (turn.width * it.x * 0.64f).coerceAtLeast(touchSlop * 2.5f))
                         } ?: (turn.width * threshold)
                         turn.release.complete(
                             event.actionMasked == MotionEvent.ACTION_UP && distance >= required

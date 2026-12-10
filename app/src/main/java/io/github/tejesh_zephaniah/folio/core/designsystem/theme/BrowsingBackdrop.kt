@@ -6,12 +6,17 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.unit.IntSize
 import io.github.tejesh_zephaniah.folio.core.storage.AppThemeMode
 import kotlin.math.exp
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -91,10 +96,21 @@ private fun Modifier.walnutBackdrop(background: Color) = drawWithCache {
         val opacity = if (index % 11 == 0) 0.25f else 0.06f + random.nextFloat() * 0.11f
         Triple(path, color.copy(alpha = opacity), (0.38f + random.nextFloat() * 0.9f) * density)
     }
-    onDrawBehind {
+    val pixelWidth = size.width.roundToInt().coerceAtLeast(1)
+    val pixelHeight = size.height.roundToInt().coerceAtLeast(1)
+    val cachedBitmap = ImageBitmap(pixelWidth, pixelHeight)
+    CanvasDrawScope().draw(
+        density = this,
+        layoutDirection = layoutDirection,
+        canvas = Canvas(cachedBitmap),
+        size = size
+    ) {
         drawRect(wood)
         for ((path, color, width) in grain) drawPath(path, color, style = Stroke(width))
         drawRect(light)
+    }
+    onDrawBehind {
+        drawImage(cachedBitmap, dstSize = IntSize(pixelWidth, pixelHeight))
     }
 }
 

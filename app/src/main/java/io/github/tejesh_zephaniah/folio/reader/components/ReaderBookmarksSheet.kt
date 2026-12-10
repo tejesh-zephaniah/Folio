@@ -1,5 +1,7 @@
 package io.github.tejesh_zephaniah.folio.reader.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioAddIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioBookmarkIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.kyant.LiquidButton
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 import io.github.tejesh_zephaniah.folio.core.storage.StoredBookmark
 import io.github.tejesh_zephaniah.folio.core.storage.ReadiumManager
@@ -59,24 +63,9 @@ fun ReaderBookmarksSheet(
     onDeleteBookmark: (StoredBookmark) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!visible) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-            )
-        },
+    LiquidReaderSheet(
+        visible = visible,
+        onDismiss = onDismiss,
         modifier = modifier
     ) {
         Column(
@@ -99,15 +88,48 @@ fun ReaderBookmarksSheet(
                     color = FolioTheme.extendedColors.textPrimary
                 )
 
-                Button(
-                    onClick = onAddCurrentBookmark,
-                    colors = ButtonDefaults.buttonColors(containerColor = FolioTheme.extendedColors.accent),
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    FolioAddIcon(tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Current", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                val liquidBackdrop = LocalLiquidBackdrop.current
+                if (liquidBackdrop != null) {
+                    LiquidButton(
+                        onClick = onAddCurrentBookmark,
+                        backdrop = liquidBackdrop,
+                        tint = FolioTheme.extendedColors.accent,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        FolioAddIcon(
+                            tint = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Add Current",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = androidx.compose.ui.graphics.Color.White
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(FolioTheme.extendedColors.accent)
+                            .clickable(onClick = onAddCurrentBookmark)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FolioAddIcon(
+                                tint = androidx.compose.ui.graphics.Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Add Current",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
+                        }
+                    }
                 }
             }
 

@@ -50,10 +50,6 @@ fun ReaderTocSheet(
     onEntryClick: (TocEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!visible) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     val tocEntries = mutableListOf<TocEntry>()
     if (publication != null && publication.tableOfContents.isNotEmpty()) {
         fun flattenLinks(links: List<Link>, depth: Int = 0) {
@@ -73,20 +69,9 @@ fun ReaderTocSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-            )
-        },
+    LiquidReaderSheet(
+        visible = visible,
+        onDismiss = onDismiss,
         modifier = modifier
     ) {
         Column(

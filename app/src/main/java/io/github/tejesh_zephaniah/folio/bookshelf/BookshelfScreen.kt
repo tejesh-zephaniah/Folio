@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,8 +43,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.tejesh_zephaniah.folio.bookshelf.components.ActiveDownloadGridItem
 import io.github.tejesh_zephaniah.folio.bookshelf.components.ActiveDownloadListItem
+import io.github.tejesh_zephaniah.folio.bookshelf.components.BookshelfActionButtons
+import io.github.tejesh_zephaniah.folio.bookshelf.components.BookshelfTitle
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassMenuHostState
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassMenuOverlayHost
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.LocalGlassMenuHost
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.bookshelf.components.BookGridItem
 import io.github.tejesh_zephaniah.folio.bookshelf.components.BookListItem
 import io.github.tejesh_zephaniah.folio.bookshelf.components.BookOverflowBottomSheet
@@ -100,165 +111,266 @@ fun BookshelfScreen(
         )
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val parentBackdrop = LocalLiquidBackdrop.current
+    val contentBackdrop = rememberLayerBackdrop()
+    val overlayBackdrop = if (parentBackdrop != null) {
+        rememberCombinedBackdrop(parentBackdrop, contentBackdrop)
+    } else {
+        contentBackdrop
+    }
+    val menuHostState = remember { GlassMenuHostState() }
+
+    @Composable
+    fun ScrollableTopHeader(horizontalPadding: androidx.compose.ui.unit.Dp = 0.dp) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .statusBarsPadding()
         ) {
-            // Editorial Header with working appearance, layout menus, and Add Book button
-            BookshelfHeader(
-                title = "Library",
-                viewMode = uiState.viewMode,
-                sortOrder = uiState.sortOrder,
-                appThemeMode = appThemeMode,
-                onViewModeChange = { state.onViewModeSelected(it) },
-                onSortOrderChange = { state.onSortOrderSelected(it) },
-                onAppThemeChange = onAppThemeChange,
-                onImportBookClick = { launchBookPicker() }
-            )
-
-            // Search & Filter Bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp - horizontalPadding, end = 20.dp - horizontalPadding, top = 4.dp, bottom = 6.dp)
+                    .height(42.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                BookshelfTitle(title = "Library")
+            }
             SearchFilterBar(
                 searchQuery = uiState.searchQuery,
                 onSearchQueryChange = { state.onSearchQueryChanged(it) },
                 selectedFilter = uiState.selectedFilter,
                 onFilterSelected = { state.onFilterSelected(it) },
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(top = 2.dp, bottom = 14.dp)
             )
+        }
+    }
 
-            // Books Content Grid or List
-            if (regularBooks.isEmpty() && visibleDownloads.isEmpty()) {
-                // Thoughtful, Editorial Empty State
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = 90.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 36.dp)
-                    ) {
-                        Text(
-                            text = if (uiState.searchQuery.isNotBlank()) "No Matching Books" else "Your Library is Empty",
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            color = FolioTheme.extendedColors.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = if (uiState.searchQuery.isNotBlank())
-                                "No books found matching \"${uiState.searchQuery}\"."
-                            else
-                                "Import your personal collection of EPUB and PDF books to read them offline with an immersive editorial experience.",
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            color = FolioTheme.extendedColors.textSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(24.dp))
-                        Button(
-                            onClick = { launchBookPicker() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = FolioTheme.extendedColors.accent
-                            ),
-                            shape = RoundedCornerShape(24.dp),
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+    Box(modifier = modifier.fillMaxSize()) {
+        // Books Content Grid or List (captured into contentBackdrop so scrolled book covers
+        // refract cleanly behind the floating top-right Liquid Glass buttons and open menus).
+        // Inside contentBackdrop, children only sample parentBackdrop to avoid cyclic RenderNode graphs.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(contentBackdrop)
+        ) {
+                if (regularBooks.isEmpty() && visibleDownloads.isEmpty()) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ScrollableTopHeader()
+                        // Thoughtful, Editorial Empty State
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = 90.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            FolioAddIcon(
-                                tint = androidx.compose.ui.graphics.Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text(
-                                text = "Import Books",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            } else {
-                when (uiState.viewMode) {
-                    BookshelfViewMode.GRID_2_COL -> {
-                        LazyVerticalGrid(
-                            state = grid,
-                            columns = GridCells.Fixed(2),
-                            contentPadding = PaddingValues(
-                                start = 18.dp,
-                                end = 18.dp,
-                                top = 8.dp,
-                                bottom = 100.dp // Clear bottom pill bar
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(22.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(
-                                items = visibleDownloads,
-                                key = { "dl_${it.id}" }
-                            ) { download ->
-                                ActiveDownloadGridItem(
-                                    download = download,
-                                    onRevealComplete = state::finishExploreDownloadAnimation,
-                                    onCompletedBookClick = onBookOpen,
-                                    onCompletedBookOptions = state::onOpenBookDetails
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(horizontal = 36.dp)
+                            ) {
+                                Text(
+                                    text = if (uiState.searchQuery.isNotBlank()) "No Matching Books" else "Your Library is Empty",
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 22.sp,
+                                    color = FolioTheme.extendedColors.textPrimary
                                 )
-                            }
-                            items(
-                                items = regularBooks,
-                                key = { it.id }
-                            ) { book ->
-                                BookGridItem(
-                                    book = book,
-                                    onBookClick = { onBookOpen(it) },
-                                    onOptionsClick = { state.onOpenBookDetails(it) },
-                                    isNew = book.id in uiState.newBookIds
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = if (uiState.searchQuery.isNotBlank())
+                                        "No books found matching \"${uiState.searchQuery}\"."
+                                    else
+                                        "Import your personal collection of EPUB and PDF books to read them offline with an immersive editorial experience.",
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                    color = FolioTheme.extendedColors.textSecondary,
+                                    textAlign = TextAlign.Center
                                 )
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Button(
+                                    onClick = { launchBookPicker() },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = FolioTheme.extendedColors.accent
+                                    ),
+                                    shape = RoundedCornerShape(24.dp),
+                                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                                ) {
+                                    FolioAddIcon(
+                                        tint = androidx.compose.ui.graphics.Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.size(8.dp))
+                                    Text(
+                                        text = "Import Books",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }
-
-                    BookshelfViewMode.COMPACT_LIST -> {
-                        LazyColumn(
-                            state = list,
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 8.dp,
-                                bottom = 100.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(
-                                items = visibleDownloads,
-                                key = { "dl_${it.id}" }
-                            ) { download ->
-                                ActiveDownloadListItem(
-                                    download = download,
-                                    onRevealComplete = state::finishExploreDownloadAnimation
-                                )
+                } else {
+                    when (uiState.viewMode) {
+                        BookshelfViewMode.GRID_2_COL -> {
+                            LazyVerticalGrid(
+                                state = grid,
+                                columns = GridCells.Fixed(2),
+                                contentPadding = PaddingValues(
+                                    start = 18.dp,
+                                    end = 18.dp,
+                                    top = 0.dp,
+                                    bottom = 100.dp // Clear bottom pill bar
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(22.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                item(
+                                    key = "library_header",
+                                    span = { GridItemSpan(maxLineSpan) }
+                                ) {
+                                    // Offset SearchFilterBar's 20.dp horizontal padding relative to grid's 18.dp
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .statusBarsPadding()
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 6.dp)
+                                                    .height(42.dp),
+                                                contentAlignment = Alignment.CenterStart
+                                            ) {
+                                                BookshelfTitle(title = "Library")
+                                            }
+                                            SearchFilterBar(
+                                                searchQuery = uiState.searchQuery,
+                                                onSearchQueryChange = { state.onSearchQueryChanged(it) },
+                                                selectedFilter = uiState.selectedFilter,
+                                                onFilterSelected = { state.onFilterSelected(it) },
+                                                horizontalPadding = 2.dp,
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                items(
+                                    items = visibleDownloads,
+                                    key = { "dl_${it.id}" }
+                                ) { download ->
+                                    ActiveDownloadGridItem(
+                                        download = download,
+                                        onRevealComplete = state::finishExploreDownloadAnimation,
+                                        onCompletedBookClick = onBookOpen,
+                                        onCompletedBookOptions = state::onOpenBookDetails
+                                    )
+                                }
+                                items(
+                                    items = regularBooks,
+                                    key = { it.id }
+                                ) { book ->
+                                    BookGridItem(
+                                        book = book,
+                                        onBookClick = { onBookOpen(it) },
+                                        onOptionsClick = { state.onOpenBookDetails(it) },
+                                        isNew = book.id in uiState.newBookIds
+                                    )
+                                }
                             }
-                            items(
-                                items = regularBooks,
-                                key = { it.id }
-                            ) { book ->
-                                BookListItem(
-                                    book = book,
-                                    onBookClick = { onBookOpen(it) },
-                                    onOptionsClick = { state.onOpenBookDetails(it) },
-                                    isNew = book.id in uiState.newBookIds
-                                )
+                        }
+
+                        BookshelfViewMode.COMPACT_LIST -> {
+                            LazyColumn(
+                                state = list,
+                                contentPadding = PaddingValues(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = 0.dp,
+                                    bottom = 100.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                item(key = "library_header") {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .statusBarsPadding()
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)
+                                                .height(42.dp),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            BookshelfTitle(title = "Library")
+                                        }
+                                        SearchFilterBar(
+                                            searchQuery = uiState.searchQuery,
+                                            onSearchQueryChange = { state.onSearchQueryChanged(it) },
+                                            selectedFilter = uiState.selectedFilter,
+                                            onFilterSelected = { state.onFilterSelected(it) },
+                                            horizontalPadding = 4.dp,
+                                            modifier = Modifier.padding(top = 2.dp, bottom = 14.dp)
+                                        )
+                                    }
+                                }
+                                items(
+                                    items = visibleDownloads,
+                                    key = { "dl_${it.id}" }
+                                ) { download ->
+                                    ActiveDownloadListItem(
+                                        download = download,
+                                        onRevealComplete = state::finishExploreDownloadAnimation
+                                    )
+                                }
+                                items(
+                                    items = regularBooks,
+                                    key = { it.id }
+                                ) { book ->
+                                    BookListItem(
+                                        book = book,
+                                        onBookClick = { onBookOpen(it) },
+                                        onOptionsClick = { state.onOpenBookDetails(it) },
+                                        isNew = book.id in uiState.newBookIds
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+
+            // Only the 3 Liquid Glass action buttons (+, list view, 3 dots) stay floating at top-right
+            // while Library title, Search bar, and Filter chips remain fixed at the top of the page.
+            CompositionLocalProvider(
+                LocalLiquidBackdrop provides overlayBackdrop,
+                LocalGlassMenuHost provides menuHostState
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(top = 4.dp, end = 20.dp)
+                ) {
+                    BookshelfActionButtons(
+                        viewMode = uiState.viewMode,
+                        sortOrder = uiState.sortOrder,
+                        appThemeMode = appThemeMode,
+                        onViewModeChange = { state.onViewModeSelected(it) },
+                        onSortOrderChange = { state.onSortOrderSelected(it) },
+                        onAppThemeChange = onAppThemeChange,
+                        onImportBookClick = { launchBookPicker() }
+                    )
+                }
+
+                GlassMenuOverlayHost(hostState = menuHostState)
+            }
         }
-    }
 }
 
 @Composable

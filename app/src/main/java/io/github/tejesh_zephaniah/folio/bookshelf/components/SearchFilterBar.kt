@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -27,7 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp as colorLerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +41,9 @@ import androidx.compose.ui.unit.sp
 import io.github.tejesh_zephaniah.folio.bookshelf.BookshelfFilter
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioSearchIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.kyant.LiquidButton
 import io.github.tejesh_zephaniah.folio.core.designsystem.effects.GlassSearchSurface
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 
 @Composable
@@ -45,12 +52,13 @@ fun SearchFilterBar(
     onSearchQueryChange: (String) -> Unit,
     selectedFilter: BookshelfFilter,
     onFilterSelected: (BookshelfFilter) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 20.dp
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = horizontalPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Clean Search Field
@@ -121,6 +129,9 @@ fun SearchFilterBar(
         }
 
         // Category Filter Chips
+        val liquidBackdrop = LocalLiquidBackdrop.current
+        val colors = MaterialTheme.colorScheme
+        val isLight = colors.background.luminance() >= 0.45f
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,29 +139,60 @@ fun SearchFilterBar(
         ) {
             BookshelfFilter.entries.forEach { filter ->
                 val isSelected = filter == selectedFilter
-                val interactionSource = remember { MutableInteractionSource() }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.onBackground
-                            else androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                if (liquidBackdrop != null) {
+                    val selectedTint = if (isLight) {
+                        colorLerp(colors.primary, Color(0xFF281207), 0.55f)
+                    } else {
+                        colorLerp(colors.primary, Color.White, 0.55f)
+                    }
+                    LiquidButton(
+                        onClick = { onFilterSelected(filter) },
+                        backdrop = liquidBackdrop,
+                        blurDp = 3f,
+                        refractionHeightDp = 7f,
+                        refractionAmountDp = 12f,
+                        surfaceColor = if (isSelected) {
+                            selectedTint.copy(alpha = if (isLight) 0.20f else 0.24f)
+                        } else {
+                            colors.surface.copy(alpha = if (isLight) 0.36f else 0.38f)
+                        },
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = filter.displayName,
+                            color = if (isSelected) {
+                                if (isLight) colorLerp(colors.primary, Color(0xFF281207), 0.72f)
+                                else Color.White
+                            } else {
+                                colors.onSurface
+                            },
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         )
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = ripple(bounded = true),
-                            onClick = { onFilterSelected(filter) }
+                    }
+                } else {
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isSelected) colors.onBackground
+                                else colors.surfaceVariant.copy(alpha = 0.6f)
+                            )
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(bounded = true),
+                                onClick = { onFilterSelected(filter) }
+                            )
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = filter.displayName,
+                            color = if (isSelected) colors.background else colors.onSurfaceVariant,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         )
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        text = filter.displayName,
-                        color = if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.background
-                                else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                    )
+                    }
                 }
             }
         }

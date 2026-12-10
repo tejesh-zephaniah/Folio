@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioBookmarkIcon
@@ -33,6 +35,8 @@ import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseI
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioFilterListIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioSearchIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassCircleButton
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.kyant.LiquidButton
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 
 @Composable
@@ -61,7 +65,7 @@ fun ReaderTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Close "✕" Button (Apple Books style)
-            GlassCircleButton(
+            ReaderGlassIconButton(
                 onClick = onCloseClick,
                 size = 38.dp
             ) {
@@ -91,7 +95,7 @@ fun ReaderTopBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Table of contents
-                GlassCircleButton(
+                ReaderGlassIconButton(
                     onClick = onTocClick,
                     size = 36.dp
                 ) {
@@ -102,7 +106,7 @@ fun ReaderTopBar(
                 }
 
                 // Search in publication
-                GlassCircleButton(
+                ReaderGlassIconButton(
                     onClick = onSearchClick,
                     size = 36.dp
                 ) {
@@ -133,5 +137,26 @@ fun ReaderTopBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun ReaderGlassIconButton(
+    onClick: () -> Unit,
+    size: Dp,
+    content: @Composable () -> Unit
+) {
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    if (liquidBackdrop != null) {
+        LiquidButton(
+            onClick = onClick,
+            backdrop = liquidBackdrop,
+            modifier = Modifier.size(size),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            content()
+        }
+    } else {
+        GlassCircleButton(onClick = onClick, size = size, content = content)
     }
 }

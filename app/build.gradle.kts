@@ -44,6 +44,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
+    implementation("io.github.kyant0:backdrop:1.0.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     val readiumVersion = "3.4.0"

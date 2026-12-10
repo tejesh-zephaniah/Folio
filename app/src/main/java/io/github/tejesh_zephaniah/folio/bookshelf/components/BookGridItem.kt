@@ -1,7 +1,9 @@
 package io.github.tejesh_zephaniah.folio.bookshelf.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,6 +47,7 @@ import io.github.tejesh_zephaniah.folio.core.designsystem.theme.CoverPalette
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 import io.github.tejesh_zephaniah.folio.data.model.Book
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.delay
 
 @Composable
 fun BookGridItem(
@@ -53,9 +57,27 @@ fun BookGridItem(
     isNew: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    var longPressPopped by remember { mutableStateOf(false) }
+    val popScale by animateFloatAsState(
+        targetValue = if (longPressPopped) 1.07f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "BookLongPressPop"
+    )
+    LaunchedEffect(longPressPopped) {
+        if (longPressPopped) {
+            delay(120)
+            onOptionsClick(book)
+            longPressPopped = false
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = popScale
+                scaleY = popScale
+            }
             .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -69,7 +91,7 @@ fun BookGridItem(
             modifier = Modifier.fillMaxWidth(),
             elevation = 9.dp,
             onClick = { onBookClick(book) },
-            onLongClick = { onOptionsClick(book) },
+            onLongClick = { longPressPopped = true },
             libraryFinish = true,
             isNew = isNew
         )
@@ -155,13 +177,31 @@ fun BookListItem(
     isNew: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    var longPressPopped by remember { mutableStateOf(false) }
+    val popScale by animateFloatAsState(
+        targetValue = if (longPressPopped) 1.04f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "BookListLongPressPop"
+    )
+    LaunchedEffect(longPressPopped) {
+        if (longPressPopped) {
+            delay(120)
+            onOptionsClick(book)
+            longPressPopped = false
+        }
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = popScale
+                scaleY = popScale
+            }
             .clip(RoundedCornerShape(12.dp))
             .combinedClickable(
                 onClick = { onBookClick(book) },
-                onLongClick = { onOptionsClick(book) },
+                onLongClick = { longPressPopped = true },
                 onLongClickLabel = "Book options"
             )
             .padding(horizontal = 16.dp, vertical = 10.dp),

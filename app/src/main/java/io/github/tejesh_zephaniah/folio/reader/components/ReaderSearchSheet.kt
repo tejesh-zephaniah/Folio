@@ -17,8 +17,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.GlassSearchSurface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -74,9 +79,6 @@ fun ReaderSearchSheet(
     onResultClick: (ReaderSearchResult) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!visible) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -146,20 +148,9 @@ fun ReaderSearchSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-            )
-        },
+    LiquidReaderSheet(
+        visible = visible,
+        onDismiss = onDismiss,
         modifier = modifier
     ) {
         Column(
@@ -178,25 +169,68 @@ fun ReaderSearchSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Find words or phrases…", color = FolioTheme.extendedColors.textTertiary) },
-                singleLine = true,
-                leadingIcon = {
-                    FolioSearchIcon(tint = FolioTheme.extendedColors.textSecondary, modifier = Modifier.size(18.dp))
-                },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { executeSearch() }),
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = FolioTheme.extendedColors.accent,
-                    unfocusedBorderColor = FolioTheme.extendedColors.textTertiary.copy(alpha = 0.5f),
-                    focusedTextColor = FolioTheme.extendedColors.textPrimary,
-                    unfocusedTextColor = FolioTheme.extendedColors.textPrimary
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+            GlassSearchSurface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                corner = 18.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FolioSearchIcon(
+                        tint = FolioTheme.extendedColors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    val fieldStyle = TextStyle(
+                        color = FolioTheme.extendedColors.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal
+                    )
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = fieldStyle,
+                        cursorBrush = SolidColor(FolioTheme.extendedColors.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { executeSearch() }),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        text = "Find words or phrases…",
+                                        style = fieldStyle.copy(color = FolioTheme.extendedColors.textTertiary),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
+                    if (query.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable { query = "" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            FolioCloseIcon(
+                                tint = FolioTheme.extendedColors.textSecondary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
             HorizontalDivider(color = FolioTheme.extendedColors.glassBorderEnd)

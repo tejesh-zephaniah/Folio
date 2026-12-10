@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,21 +17,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCheckmarkIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassSurface
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 import io.github.tejesh_zephaniah.folio.core.storage.ReaderThemeMode
 import io.github.tejesh_zephaniah.folio.core.storage.readerTextScales
@@ -44,13 +55,67 @@ fun ReaderThemeMenu(
     onTextStepChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    GlassSurface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        shape = RoundedCornerShape(20.dp),
-        elevation = 12.dp
-    ) {
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val shape = RoundedCornerShape(20.dp)
+    if (liquidBackdrop != null) {
+        val colors = MaterialTheme.colorScheme
+        val isLight = colors.background.luminance() >= 0.45f
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.30f),
+                    spotColor = Color.Black.copy(alpha = 0.40f)
+                )
+                .drawBackdrop(
+                    backdrop = liquidBackdrop,
+                    shape = { shape },
+                    effects = {
+                        vibrancy()
+                        blur(11f.dp.toPx())
+                        lens(10f.dp.toPx(), 14f.dp.toPx())
+                    },
+                    highlight = {
+                        Highlight.Default.copy(
+                            alpha = if (isLight) 0.32f else 0.18f,
+                            width = 0.7.dp,
+                            blurRadius = 0.9.dp
+                        )
+                    },
+                    shadow = {
+                        Shadow(radius = 14.dp, alpha = if (isLight) 0.14f else 0.30f)
+                    },
+                    onDrawSurface = {
+                        drawRect(colors.surface.copy(alpha = if (isLight) 0.74f else 0.76f))
+                    }
+                )
+        ) {
+            ReaderThemeMenuContent(selectedTheme, onThemeSelected, textStep, onTextStepChange)
+        }
+    } else {
+        GlassSurface(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            shape = shape,
+            elevation = 12.dp
+        ) {
+            ReaderThemeMenuContent(selectedTheme, onThemeSelected, textStep, onTextStepChange)
+        }
+    }
+}
+
+@Composable
+private fun ReaderThemeMenuContent(
+    selectedTheme: ReaderThemeMode,
+    onThemeSelected: (ReaderThemeMode) -> Unit,
+    textStep: Int?,
+    onTextStepChange: (Int) -> Unit
+) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -136,7 +201,6 @@ fun ReaderThemeMenu(
                 }
             }
         }
-    }
 }
 
 @Composable
