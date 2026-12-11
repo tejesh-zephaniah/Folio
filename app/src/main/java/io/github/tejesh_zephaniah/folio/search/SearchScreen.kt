@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,10 +49,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioSearchIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassSurface
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.TactileBookCover
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.kyant.LiquidButton
 import io.github.tejesh_zephaniah.folio.core.designsystem.effects.GlassSearchSurface
+import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.collectAsState
@@ -56,6 +69,7 @@ import io.github.tejesh_zephaniah.folio.data.model.Book
 fun SearchScreen(
     onBookOpen: (Book) -> Unit,
     onBookOptions: (Book) -> Unit,
+    onNavigateToExplore: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -165,34 +179,204 @@ fun SearchScreen(
                 }
             }
 
-            if (searchQuery.isBlank()) return@Column
+            val liquidBackdrop = LocalLiquidBackdrop.current
+            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val glassBorder = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = if (isDark) 0.08f else 0.24f)
+                )
+            )
+            val quickGenres = remember(allBooks) {
+                allBooks.map { it.genre.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(8)
+            }
+            val suggestedBooks = remember(allBooks) {
+                allBooks.take(6)
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (searchResults.isEmpty()) {
+            if (searchQuery.isBlank()) {
+                LazyColumn(
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 4.dp,
+                        bottom = 110.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (quickGenres.isNotEmpty()) {
+                        item(key = "quick_genres") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = "BROWSE BY GENRE",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.2.sp,
+                                    color = FolioTheme.extendedColors.textSecondary
+                                )
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(quickGenres, key = { it }) { genre ->
+                                        if (liquidBackdrop != null) {
+                                            LiquidButton(
+                                                onClick = { searchQuery = genre },
+                                                backdrop = liquidBackdrop,
+                                                blurDp = 4f,
+                                                refractionHeightDp = 7f,
+                                                refractionAmountDp = 12f,
+                                                surfaceColor = MaterialTheme.colorScheme.surface.copy(
+                                                    alpha = if (isDark) 0.42f else 0.48f
+                                                ),
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                            ) {
+                                                Text(
+                                                    text = genre,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = FolioTheme.extendedColors.textPrimary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (suggestedBooks.isNotEmpty()) {
+                        item(key = "quick_picks_header") {
+                            Text(
+                                text = "IN YOUR LIBRARY",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp,
+                                color = FolioTheme.extendedColors.textSecondary
+                            )
+                        }
+                        items(items = suggestedBooks, key = { "suggest_${it.id}" }) { book ->
+                            SearchResultBookRow(
+                                book = book,
+                                glassBorder = glassBorder,
+                                onBookOpen = onBookOpen,
+                                onBookOptions = onBookOptions
+                            )
+                        }
+                    } else {
+                        item(key = "empty_library_explore") {
+                            GlassSurface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, glassBorder, RoundedCornerShape(20.dp)),
+                                shape = RoundedCornerShape(20.dp),
+                                elevation = 6.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(22.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(
+                                        text = "Discover Books",
+                                        fontFamily = FontFamily.Serif,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 19.sp,
+                                        color = FolioTheme.extendedColors.textPrimary
+                                    )
+                                    Text(
+                                        text = "Your library is empty. Head to Explore to find and download your first book.",
+                                        fontSize = 13.5.sp,
+                                        color = FolioTheme.extendedColors.textSecondary,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    if (liquidBackdrop != null) {
+                                        LiquidButton(
+                                            onClick = onNavigateToExplore,
+                                            backdrop = liquidBackdrop,
+                                            tint = FolioTheme.extendedColors.accent.copy(alpha = 0.92f),
+                                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
+                                        ) {
+                                            Text(
+                                                text = "Explore →",
+                                                color = Color.White,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (searchResults.isEmpty()) {
                 // Empty Results State
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .padding(horizontal = 20.dp)
                         .padding(bottom = 100.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(32.dp)
+                    GlassSurface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, glassBorder, RoundedCornerShape(22.dp)),
+                        shape = RoundedCornerShape(22.dp),
+                        elevation = 6.dp
                     ) {
-                        Text(
-                            text = "No Books Found",
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 20.sp,
-                            color = FolioTheme.extendedColors.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "We couldn't find any books matching \"$searchQuery\". Try checking the spelling or searching for another author or genre.",
-                            fontSize = 14.sp,
-                            color = FolioTheme.extendedColors.textSecondary,
-                            textAlign = TextAlign.Center
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(28.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "No Books Found",
+                                fontFamily = FontFamily.Serif,
+                                fontSize = 20.sp,
+                                color = FolioTheme.extendedColors.textPrimary
+                            )
+                            Text(
+                                text = "No matches for \"$searchQuery\" in your library.",
+                                fontSize = 14.sp,
+                                color = FolioTheme.extendedColors.textSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            if (liquidBackdrop != null) {
+                                LiquidButton(
+                                    onClick = onNavigateToExplore,
+                                    backdrop = liquidBackdrop,
+                                    tint = FolioTheme.extendedColors.accent.copy(alpha = 0.92f),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp)
+                                ) {
+                                    Text(
+                                        text = "Find on Explore →",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            } else {
+                                Button(
+                                    onClick = onNavigateToExplore,
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = FolioTheme.extendedColors.accent
+                                    )
+                                ) {
+                                    Text("Find on Explore →", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
                     }
                 }
             } else {
@@ -220,87 +404,144 @@ fun SearchScreen(
                         items = searchResults,
                         key = { it.id }
                     ) { book ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .combinedClickable(
-                                    onClick = { onBookOpen(book) },
-                                    onLongClick = { onBookOptions(book) },
-                                    onLongClickLabel = "Book options"
-                                )
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TactileBookCover(
-                                title = book.title,
-                                author = book.author,
-                                palette = book.palette,
-                                style = book.coverStyle,
-                                coverPath = book.coverPath,
-                                modifier = Modifier.width(60.dp),
-                                elevation = 6.dp
-                            )
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = book.title,
-                                    fontSize = 16.sp,
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold,
-                                    color = FolioTheme.extendedColors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
-                                Spacer(modifier = Modifier.height(2.dp))
-
-                                Text(
-                                    text = book.author,
-                                    fontSize = 13.5.sp,
-                                    color = FolioTheme.extendedColors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(FolioTheme.extendedColors.accent.copy(alpha = 0.15f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = book.genre,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = FolioTheme.extendedColors.accent
-                                        )
-                                    }
-
-                                    if (book.currentPage > 0) {
-                                        Text(
-                                            text = "${book.progressPercentage}% read",
-                                            fontSize = 11.sp,
-                                            color = FolioTheme.extendedColors.textTertiary
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        SearchResultBookRow(
+                            book = book,
+                            glassBorder = glassBorder,
+                            onBookOpen = onBookOpen,
+                            onBookOptions = onBookOptions
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SearchResultBookRow(
+    book: Book,
+    glassBorder: Brush,
+    onBookOpen: (Book) -> Unit,
+    onBookOptions: (Book) -> Unit
+) {
+    val cardShape = RoundedCornerShape(18.dp)
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val glassBg = FolioTheme.extendedColors.glassBackground
+    val rowContent: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TactileBookCover(
+                title = book.title,
+                author = book.author,
+                palette = book.palette,
+                style = book.coverStyle,
+                coverPath = book.coverPath,
+                modifier = Modifier.width(56.dp),
+                elevation = 6.dp
+            )
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = book.title,
+                    fontSize = 16.sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    color = FolioTheme.extendedColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = book.author,
+                    fontSize = 13.5.sp,
+                    color = FolioTheme.extendedColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(FolioTheme.extendedColors.accent.copy(alpha = 0.15f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = book.genre,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = FolioTheme.extendedColors.accent
+                        )
+                    }
+
+                    if (book.currentPage > 0) {
+                        Text(
+                            text = "${book.progressPercentage}% read",
+                            fontSize = 11.sp,
+                            color = FolioTheme.extendedColors.textTertiary
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (liquidBackdrop != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBackdrop(
+                    backdrop = liquidBackdrop,
+                    shape = { cardShape },
+                    effects = {},
+                    highlight = {
+                        Highlight.Default.copy(
+                            alpha = if (isDark) 0.20f else 0.34f,
+                            width = 0.65.dp,
+                            blurRadius = 0.85.dp
+                        )
+                    },
+                    shadow = {
+                        Shadow(radius = 6.dp, alpha = if (isDark) 0.24f else 0.08f)
+                    },
+                    onDrawSurface = { drawRect(glassBg) }
+                )
+                .clip(cardShape)
+                .combinedClickable(
+                    onClick = { onBookOpen(book) },
+                    onLongClick = { onBookOptions(book) },
+                    onLongClickLabel = "Book options"
+                )
+        ) { rowContent() }
+    } else {
+        GlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .border(0.6.dp, glassBorder, cardShape)
+                .combinedClickable(
+                    onClick = { onBookOpen(book) },
+                    onLongClick = { onBookOptions(book) },
+                    onLongClickLabel = "Book options"
+                ),
+            shape = cardShape,
+            elevation = 4.dp
+        ) { rowContent() }
     }
 }

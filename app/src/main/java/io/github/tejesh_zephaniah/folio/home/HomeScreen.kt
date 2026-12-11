@@ -38,6 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioBookBadgeIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioLibraryIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassSurface
@@ -58,13 +61,15 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val liquidGlassBorder = Brush.linearGradient(
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val fallbackBorder = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
-            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
-            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+            Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+            Color.Transparent,
+            Color.White.copy(alpha = if (isDark) 0.08f else 0.24f)
         )
     )
+    val glassBg = FolioTheme.extendedColors.glassBackground
 
     Box(
         modifier = modifier
@@ -108,19 +113,47 @@ fun HomeScreen(
                     )
 
                     // Hero Card
-                    GlassSurface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .border(1.dp, liquidGlassBorder, RoundedCornerShape(20.dp))
-                            .combinedClickable(
-                                onClick = { onBookOpen(continueReadingBook) },
-                                onLongClick = { onBookOptions(continueReadingBook) },
-                                onLongClickLabel = "Book options"
-                            ),
-                        shape = RoundedCornerShape(20.dp),
-                        elevation = 8.dp
-                    ) {
+                    val heroShape = RoundedCornerShape(20.dp)
+                    val heroClickMod = Modifier
+                        .fillMaxWidth()
+                        .clip(heroShape)
+                        .combinedClickable(
+                            onClick = { onBookOpen(continueReadingBook) },
+                            onLongClick = { onBookOptions(continueReadingBook) },
+                            onLongClickLabel = "Book options"
+                        )
+                    val heroContainer: @Composable (@Composable () -> Unit) -> Unit = { body ->
+                        if (liquidBackdrop != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .drawBackdrop(
+                                        backdrop = liquidBackdrop,
+                                        shape = { heroShape },
+                                        effects = {},
+                                        highlight = {
+                                            Highlight.Default.copy(
+                                                alpha = if (isDark) 0.22f else 0.36f,
+                                                width = 0.65.dp,
+                                                blurRadius = 0.85.dp
+                                            )
+                                        },
+                                        shadow = {
+                                            Shadow(radius = 8.dp, alpha = if (isDark) 0.28f else 0.10f)
+                                        },
+                                        onDrawSurface = { drawRect(glassBg) }
+                                    )
+                                    .then(heroClickMod)
+                            ) { body() }
+                        } else {
+                            GlassSurface(
+                                modifier = heroClickMod.border(0.65.dp, fallbackBorder, heroShape),
+                                shape = heroShape,
+                                elevation = 8.dp
+                            ) { body() }
+                        }
+                    }
+                    heroContainer {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -189,32 +222,14 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
 
                                 // Progress bar
-                                val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val liquidGlassBorder = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
-            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
-            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
-        )
-    )
-
-    Box(
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(5.dp)
                                         .clip(CircleShape)
                                         .background(FolioTheme.extendedColors.textTertiary.copy(alpha = 0.2f))
                                 ) {
-                                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val liquidGlassBorder = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
-            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
-            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
-        )
-    )
-
-    Box(
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth((continueReadingBook.progressPercentage / 100f).coerceIn(0.05f, 1f))
                                             .height(5.dp)
@@ -226,7 +241,6 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(14.dp))
 
                                 // Resume Action Pill
-                                val liquidBackdrop = LocalLiquidBackdrop.current
                                 if (liquidBackdrop != null) {
                                     LiquidButton(
                                         onClick = { onBookOpen(continueReadingBook) },
@@ -243,13 +257,15 @@ fun HomeScreen(
                                     }
                                 } else {
                                     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val liquidGlassBorder = Brush.linearGradient(
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val fallbackBorder = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
-            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
-            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+            Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+            Color.Transparent,
+            Color.White.copy(alpha = if (isDark) 0.08f else 0.24f)
         )
     )
+    val glassBg = FolioTheme.extendedColors.glassBackground
 
     Box(
                                         modifier = Modifier
@@ -273,7 +289,7 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 ExploreSpotlightSection(
-                    glassBorder = liquidGlassBorder,
+                    fallbackBorder = fallbackBorder,
                     isDark = isDark,
                     onNavigateToExplore = onNavigateToExplore
                 )
@@ -346,13 +362,15 @@ fun HomeScreen(
             } else {
                 // Empty Reading History State
                 val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val liquidGlassBorder = Brush.linearGradient(
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val fallbackBorder = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
-            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
-            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+            Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+            Color.Transparent,
+            Color.White.copy(alpha = if (isDark) 0.08f else 0.24f)
         )
     )
+    val glassBg = FolioTheme.extendedColors.glassBackground
 
     Box(
                     modifier = Modifier
@@ -365,13 +383,15 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val liquidGlassBorder = Brush.linearGradient(
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val fallbackBorder = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.28f else 0.85f),
-            Color.White.copy(alpha = if (isDark) 0.05f else 0.16f),
-            Color.White.copy(alpha = if (isDark) 0.18f else 0.55f)
+            Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+            Color.Transparent,
+            Color.White.copy(alpha = if (isDark) 0.08f else 0.24f)
         )
     )
+    val glassBg = FolioTheme.extendedColors.glassBackground
 
     Box(
                             modifier = Modifier
@@ -421,7 +441,7 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 ExploreSpotlightSection(
-                    glassBorder = liquidGlassBorder,
+                    fallbackBorder = fallbackBorder,
                     isDark = isDark,
                     onNavigateToExplore = onNavigateToExplore
                 )
@@ -432,12 +452,14 @@ fun HomeScreen(
 
 @Composable
 private fun ExploreSpotlightSection(
-    glassBorder: Brush,
+    fallbackBorder: Brush,
     isDark: Boolean,
     onNavigateToExplore: () -> Unit
 ) {
     val accent = FolioTheme.extendedColors.accent
     val cardShape = RoundedCornerShape(20.dp)
+    val liquidBackdrop = LocalLiquidBackdrop.current
+    val glassBg = FolioTheme.extendedColors.glassBackground
     val ambientGlow = Brush.linearGradient(
         colors = listOf(
             accent.copy(alpha = if (isDark) 0.16f else 0.11f),
@@ -460,15 +482,7 @@ private fun ExploreSpotlightSection(
             color = FolioTheme.extendedColors.textSecondary
         )
 
-        GlassSurface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(cardShape)
-                .border(1.dp, glassBorder, cardShape)
-                .combinedClickable(onClick = onNavigateToExplore),
-            shape = cardShape,
-            elevation = 8.dp
-        ) {
+        val cardBody: @Composable () -> Unit = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -486,7 +500,7 @@ private fun ExploreSpotlightSection(
                             .size(44.dp)
                             .clip(CircleShape)
                             .background(accent.copy(alpha = if (isDark) 0.24f else 0.14f))
-                            .border(0.85.dp, glassBorder, CircleShape),
+                            .border(0.6.dp, fallbackBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         FolioBookBadgeIcon(
@@ -512,7 +526,6 @@ private fun ExploreSpotlightSection(
                         )
                     }
 
-                    val liquidBackdrop = LocalLiquidBackdrop.current
                     if (liquidBackdrop != null) {
                         LiquidButton(
                             onClick = onNavigateToExplore,
@@ -543,6 +556,41 @@ private fun ExploreSpotlightSection(
                     }
                 }
             }
+        }
+
+        if (liquidBackdrop != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBackdrop(
+                        backdrop = liquidBackdrop,
+                        shape = { cardShape },
+                        effects = {},
+                        highlight = {
+                            Highlight.Default.copy(
+                                alpha = if (isDark) 0.22f else 0.36f,
+                                width = 0.65.dp,
+                                blurRadius = 0.85.dp
+                            )
+                        },
+                        shadow = {
+                            Shadow(radius = 8.dp, alpha = if (isDark) 0.28f else 0.10f)
+                        },
+                        onDrawSurface = { drawRect(glassBg) }
+                    )
+                    .clip(cardShape)
+                    .combinedClickable(onClick = onNavigateToExplore)
+            ) { cardBody() }
+        } else {
+            GlassSurface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .border(0.65.dp, fallbackBorder, cardShape)
+                    .combinedClickable(onClick = onNavigateToExplore),
+                shape = cardShape,
+                elevation = 8.dp
+            ) { cardBody() }
         }
     }
 }

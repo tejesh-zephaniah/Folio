@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,6 +14,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +33,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,13 +44,20 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as colorLerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -76,6 +89,16 @@ internal data class ActiveGlassMenu(
 )
 
 internal val LocalGlassMenuHost = staticCompositionLocalOf<GlassMenuHostState?> { null }
+
+internal class GlassMenuScrubState {
+    data class Entry(val bounds: Rect, val onClick: () -> Unit)
+    val items = mutableStateMapOf<Any, Entry>()
+    var hoveredKey by mutableStateOf<Any?>(null)
+    var isScrubbing by mutableStateOf(false)
+    var pointerOffsetYFraction by mutableStateOf(0f)
+}
+
+private val LocalGlassMenuScrubState = staticCompositionLocalOf<GlassMenuScrubState?> { null }
 
 /**
  * Renders in-window Liquid Glass menus so they share the app window's Backdrop and
@@ -164,6 +187,23 @@ private fun LiquidMenuCard(
 ) {
     val liquidBackdrop = LocalLiquidBackdrop.current
     val shape = RoundedCornerShape(22.dp)
+    val scrubState = remember { GlassMenuScrubState() }
+    val cardScale by animateFloatAsState(
+        targetValue = if (scrubState.isScrubbing) 1.028f else 1f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMediumLow),
+        label = "menu_card_scale"
+    )
+    val cardShiftY by animateFloatAsState(
+        targetValue = if (scrubState.isScrubbing) scrubState.pointerOffsetYFraction * 10f else 0f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow),
+        label = "menu_card_shift_y"
+    )
+    val animatedModifier = modifier.graphicsLayer {
+        scaleX = cardScale
+        scaleY = cardScale
+        translationY = cardShiftY
+    }
+
     if (liquidBackdrop != null) {
         val colors = MaterialTheme.colorScheme
         val isLight = colors.background.luminance() >= 0.45f
@@ -173,7 +213,7 @@ private fun LiquidMenuCard(
             colorLerp(colors.surface, Color.White, 0.14f).copy(alpha = 0.72f)
         }
         Box(
-            modifier = modifier.drawBackdrop(
+            modifier = animatedModifier.drawBackdrop(
                 backdrop = liquidBackdrop,
                 shape = { shape },
                 effects = {
@@ -194,23 +234,123 @@ private fun LiquidMenuCard(
                 onDrawSurface = { drawRect(surfaceColor) }
             )
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                content = content
-            )
+            LiquidMenuContent(scrubState = scrubState, content = content)
         }
     } else {
         GlassSurface(
-            modifier = modifier,
+            modifier = animatedModifier,
             shape = shape,
             elevation = 4.dp
         ) {
+            LiquidMenuContent(scrubState = scrubState, content = content)
+        }
+    }
+}
+
+@Composable
+private fun LiquidMenuContent(
+    scrubState: GlassMenuScrubState,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.45f
+
+    val hoveredEntry = scrubState.hoveredKey?.let { scrubState.items[it] }
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (scrubState.isScrubbing && hoveredEntry != null) 1f else 0f,
+        animationSpec = tween(110),
+        label = "menu_scrub_alpha"
+    )
+    val targetTopDp = with(density) { (hoveredEntry?.bounds?.top ?: 0f).toDp() }
+    val targetHeightDp = with(density) { (hoveredEntry?.bounds?.height ?: 0f).toDp() }
+    val pillTopDp by animateDpAsState(
+        targetValue = targetTopDp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+        label = "menu_scrub_top"
+    )
+    val pillHeightDp by animateDpAsState(
+        targetValue = targetHeightDp,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+        label = "menu_scrub_height"
+    )
+
+    CompositionLocalProvider(LocalGlassMenuScrubState provides scrubState) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp, horizontal = 4.dp)
+                .pointerInput(scrubState) {
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val startPos = down.position
+                        var dragging = false
+
+                        fun hitKey(x: Float, y: Float): Any? =
+                            scrubState.items.entries.firstOrNull { (_, entry) ->
+                                entry.bounds.contains(androidx.compose.ui.geometry.Offset(x, y))
+                            }?.key
+
+                        scrubState.hoveredKey = hitKey(startPos.x, startPos.y)
+                        scrubState.isScrubbing = false
+
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (dragging) {
+                                    change.consume()
+                                    val selected = scrubState.hoveredKey?.let { scrubState.items[it] }
+                                    scrubState.isScrubbing = false
+                                    scrubState.hoveredKey = null
+                                    scrubState.pointerOffsetYFraction = 0f
+                                    selected?.onClick?.invoke()
+                                } else {
+                                    scrubState.isScrubbing = false
+                                    scrubState.hoveredKey = null
+                                    scrubState.pointerOffsetYFraction = 0f
+                                }
+                                break
+                            }
+                            val delta = (change.position - startPos).getDistance()
+                            if (!dragging && delta > touchSlop) {
+                                dragging = true
+                                scrubState.isScrubbing = true
+                            }
+                            if (dragging) {
+                                change.consume()
+                                val halfHeight = (size.height / 2f).coerceAtLeast(1f)
+                                scrubState.pointerOffsetYFraction =
+                                    ((change.position.y - halfHeight) / halfHeight).coerceIn(-1f, 1f)
+                                val nextKey = hitKey(change.position.x, change.position.y)
+                                if (nextKey != scrubState.hoveredKey) {
+                                    scrubState.hoveredKey = nextKey
+                                    if (nextKey != null) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+        ) {
+            if (pillAlpha > 0.01f && pillHeightDp > 0.dp) {
+                Box(
+                    modifier = Modifier
+                        .offset(y = pillTopDp)
+                        .fillMaxWidth()
+                        .height(pillHeightDp)
+                        .graphicsLayer { alpha = pillAlpha }
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (isLight) Color.Black.copy(alpha = 0.08f)
+                            else Color.White.copy(alpha = 0.14f)
+                        )
+                )
+            }
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 content = content
             )
         }
@@ -300,10 +440,26 @@ fun GlassMenuItem(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val scrubState = LocalGlassMenuScrubState.current
+    val itemKey = remember { Any() }
+
+    if (scrubState != null) {
+        DisposableEffect(itemKey) {
+            onDispose { scrubState.items.remove(itemKey) }
+        }
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coords ->
+                if (scrubState != null) {
+                    scrubState.items[itemKey] = GlassMenuScrubState.Entry(
+                        bounds = coords.boundsInParent(),
+                        onClick = onClick
+                    )
+                }
+            }
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (isSelected) FolioTheme.extendedColors.accent.copy(alpha = 0.14f)

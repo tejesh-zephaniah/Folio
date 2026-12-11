@@ -2,6 +2,9 @@ package io.github.tejesh_zephaniah.folio.reader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -41,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,14 +54,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -472,27 +483,104 @@ fun ReaderScreen(
                                 modifier = Modifier.padding(end = 4.dp)
                             )
 
-                            HighlightPalette.forEach { opt ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .semantics { contentDescription = opt.name }
-                                        .clip(CircleShape)
-                                        .background(opt.displayColor)
-                                        .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape)
-                                        .clickable {
-                                            val loc = pendingHighlightLocator
-                                            if (loc != null) {
-                                                pendingHighlightLocator = null
-                                                isHighlightPickerVisible = false
-                                                scope.launch {
-                                                    repository.addHighlight(book.id, loc.toJSON().toString(), opt.tint)
-                                                    savedHighlights = repository.getHighlights(book.id)
-                                                    readiumController?.clearSelection()
+                            val swatchBounds = remember { mutableStateMapOf<Int, Rect>() }
+                            var hoveredSwatchIndex by remember { mutableStateOf<Int?>(null) }
+                            var isScrubbingSwatches by remember { mutableStateOf(false) }
+                            val haptics = LocalHapticFeedback.current
+
+                            fun applyHighlight(opt: HighlightColorOption) {
+                                val loc = pendingHighlightLocator
+                                if (loc != null) {
+                                    pendingHighlightLocator = null
+                                    isHighlightPickerVisible = false
+                                    scope.launch {
+                                        repository.addHighlight(book.id, loc.toJSON().toString(), opt.tint)
+                                        savedHighlights = repository.getHighlights(book.id)
+                                        readiumController?.clearSelection()
+                                    }
+                                }
+                            }
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.pointerInput(book.id) {
+                                    val touchSlop = viewConfiguration.touchSlop
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        val startPos = down.position
+                                        var dragging = false
+
+                                        fun hitSwatch(x: Float, y: Float): Int? =
+                                            swatchBounds.entries.firstOrNull { (_, r) ->
+                                                r.inflate(10f).contains(Offset(x, y))
+                                            }?.key
+
+                                        hoveredSwatchIndex = hitSwatch(startPos.x, startPos.y)
+                                        isScrubbingSwatches = false
+
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) {
+                                                if (dragging) {
+                                                    change.consume()
+                                                    val idx = hoveredSwatchIndex
+                                                    isScrubbingSwatches = false
+                                                    hoveredSwatchIndex = null
+                                                    if (idx != null && idx in HighlightPalette.indices) {
+                                                        applyHighlight(HighlightPalette[idx])
+                                                    }
+                                                } else {
+                                                    isScrubbingSwatches = false
+                                                    hoveredSwatchIndex = null
+                                                }
+                                                break
+                                            }
+                                            if (!dragging && (change.position - startPos).getDistance() > touchSlop) {
+                                                dragging = true
+                                                isScrubbingSwatches = true
+                                            }
+                                            if (dragging) {
+                                                change.consume()
+                                                val nextIdx = hitSwatch(change.position.x, change.position.y)
+                                                if (nextIdx != hoveredSwatchIndex) {
+                                                    hoveredSwatchIndex = nextIdx
+                                                    if (nextIdx != null) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
                                                 }
                                             }
                                         }
-                                )
+                                    }
+                                }
+                            ) {
+                                HighlightPalette.forEachIndexed { idx, opt ->
+                                    val isHovered = isScrubbingSwatches && hoveredSwatchIndex == idx
+                                    val scale by animateFloatAsState(
+                                        targetValue = if (isHovered) 1.32f else 1f,
+                                        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+                                        label = "swatch_scale_$idx"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .onGloballyPositioned { swatchBounds[idx] = it.boundsInParent() }
+                                            .graphicsLayer {
+                                                scaleX = scale
+                                                scaleY = scale
+                                            }
+                                            .semantics { contentDescription = opt.name }
+                                            .clip(CircleShape)
+                                            .background(opt.displayColor)
+                                            .border(
+                                                width = if (isHovered) 2.2.dp else 1.5.dp,
+                                                color = Color.White.copy(alpha = if (isHovered) 0.95f else 0.6f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable { applyHighlight(opt) }
+                                    )
+                                }
                             }
 
                             IconButton(

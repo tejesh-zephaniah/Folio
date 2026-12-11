@@ -278,6 +278,9 @@ fun FolioApp(
                                             FolioTab.Home -> {
                                                 val continueReadingId = PreferencesManager.getLastOpenedBookId(context)
                                                 val continueBook = resolveLastSessionBook(continueReadingId, bookshelfState.uiState.books)
+                                                    ?: bookshelfState.uiState.recentlyReadIds.firstNotNullOfOrNull { id ->
+                                                        bookshelfState.uiState.books.firstOrNull { it.id == id }
+                                                    }
                                                 val recentBooks = bookshelfState.uiState.recentlyReadIds
                                                     .mapNotNull { id -> bookshelfState.uiState.books.firstOrNull { it.id == id } }
                                                     .filter { it.id != continueBook?.id }
@@ -308,7 +311,8 @@ fun FolioApp(
                                             FolioTab.Search -> {
                                                 SearchScreen(
                                                     onBookOpen = { openBook(it) },
-                                                    onBookOptions = bookshelfState::onOpenBookDetails
+                                                    onBookOptions = bookshelfState::onOpenBookDetails,
+                                                    onNavigateToExplore = { currentTab = FolioTab.Explore }
                                                 )
                                             }
 

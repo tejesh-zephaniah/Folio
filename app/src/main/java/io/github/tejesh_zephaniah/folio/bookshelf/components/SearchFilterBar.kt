@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,14 +27,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp as colorLerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,8 +143,44 @@ fun SearchFilterBar(
         val liquidBackdrop = LocalLiquidBackdrop.current
         val colors = MaterialTheme.colorScheme
         val isLight = colors.background.luminance() >= 0.45f
+        val chipBounds = remember { mutableStateMapOf<BookshelfFilter, Rect>() }
+        val haptics = LocalHapticFeedback.current
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(selectedFilter) {
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val startPos = down.position
+                        var dragging = false
+                        var lastPicked = selectedFilter
+
+                        fun hitFilter(x: Float, y: Float): BookshelfFilter? =
+                            chipBounds.entries.firstOrNull { (_, r) -> r.contains(Offset(x, y)) }?.key
+
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (dragging) change.consume()
+                                break
+                            }
+                            if (!dragging && (change.position - startPos).getDistance() > touchSlop) {
+                                dragging = true
+                            }
+                            if (dragging) {
+                                change.consume()
+                                val hit = hitFilter(change.position.x, change.position.y)
+                                if (hit != null && hit != lastPicked) {
+                                    lastPicked = hit
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onFilterSelected(hit)
+                                }
+                            }
+                        }
+                    }
+                },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -156,7 +203,8 @@ fun SearchFilterBar(
                         } else {
                             colors.surface.copy(alpha = if (isLight) 0.36f else 0.38f)
                         },
-                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                        modifier = Modifier.onGloballyPositioned { chipBounds[filter] = it.boundsInParent() }
                     ) {
                         Text(
                             text = filter.displayName,
