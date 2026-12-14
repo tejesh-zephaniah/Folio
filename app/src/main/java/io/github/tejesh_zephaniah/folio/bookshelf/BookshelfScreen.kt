@@ -3,10 +3,12 @@ package io.github.tejesh_zephaniah.folio.bookshelf
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +30,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -72,6 +79,7 @@ fun BookshelfScreen(
     onAppThemeChange: (AppThemeMode) -> Unit,
     onBookOpen: (Book) -> Unit,
     onImportBooks: (List<Uri>) -> Unit,
+    onCheckUpdatesClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState = state.uiState
@@ -83,6 +91,10 @@ fun BookshelfScreen(
     }
     val completedInFlightIds = visibleDownloads.mapNotNull { it.completedBook?.id }.toSet()
     val regularBooks = displayedBooks.filterNot { it.id in completedInFlightIds }
+    var isMultiSelectMode by remember { mutableStateOf(false) }
+    var selectedBookIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val grid = rememberLazyGridState()
     val list = rememberLazyListState()
     val latestImport = state.latestExploreImport
@@ -272,12 +284,66 @@ fun BookshelfScreen(
                                     items = regularBooks,
                                     key = { it.id }
                                 ) { book ->
-                                    BookGridItem(
-                                        book = book,
-                                        onBookClick = { onBookOpen(it) },
-                                        onOptionsClick = { state.onOpenBookDetails(it) },
-                                        isNew = book.id in uiState.newBookIds
+                                    val isSelected = book.id in selectedBookIds
+                                    val itemScale by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = if (isMultiSelectMode && isSelected) 0.94f else 1f,
+                                        animationSpec = androidx.compose.animation.core.spring(
+                                            dampingRatio = 0.65f,
+                                            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
+                                        ),
+                                        label = "grid_select_scale"
                                     )
+                                    Box(
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = itemScale
+                                            scaleY = itemScale
+                                        }
+                                    ) {
+                                        BookGridItem(
+                                            book = book,
+                                            onBookClick = {
+                                                if (isMultiSelectMode) {
+                                                    selectedBookIds = if (isSelected) selectedBookIds - book.id else selectedBookIds + book.id
+                                                } else {
+                                                    onBookOpen(it)
+                                                }
+                                            },
+                                            onOptionsClick = {
+                                                if (isMultiSelectMode) {
+                                                    selectedBookIds = if (isSelected) selectedBookIds - book.id else selectedBookIds + book.id
+                                                } else {
+                                                    state.onOpenBookDetails(it)
+                                                }
+                                            },
+                                            isNew = book.id in uiState.newBookIds
+                                        )
+                                        androidx.compose.animation.AnimatedVisibility(
+                                            visible = isMultiSelectMode,
+                                            enter = androidx.compose.animation.scaleIn(initialScale = 0.6f) + androidx.compose.animation.fadeIn(),
+                                            exit = androidx.compose.animation.scaleOut(targetScale = 0.6f) + androidx.compose.animation.fadeOut(),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                                    .background(
+                                                        if (isSelected) FolioTheme.extendedColors.accent
+                                                        else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.42f)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (isSelected) {
+                                                    io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCheckmarkIcon(
+                                                        tint = androidx.compose.ui.graphics.Color.White,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -332,12 +398,49 @@ fun BookshelfScreen(
                                     items = regularBooks,
                                     key = { it.id }
                                 ) { book ->
-                                    BookListItem(
-                                        book = book,
-                                        onBookClick = { onBookOpen(it) },
-                                        onOptionsClick = { state.onOpenBookDetails(it) },
-                                        isNew = book.id in uiState.newBookIds
-                                    )
+                                    val isSelected = book.id in selectedBookIds
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (isMultiSelectMode) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(end = 10.dp)
+                                                    .size(22.dp)
+                                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                                    .background(
+                                                        if (isSelected) FolioTheme.extendedColors.accent
+                                                        else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (isSelected) {
+                                                    io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCheckmarkIcon(
+                                                        tint = androidx.compose.ui.graphics.Color.White,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            BookListItem(
+                                                book = book,
+                                                onBookClick = {
+                                                    if (isMultiSelectMode) {
+                                                        selectedBookIds = if (isSelected) selectedBookIds - book.id else selectedBookIds + book.id
+                                                    } else {
+                                                        onBookOpen(it)
+                                                    }
+                                                },
+                                                onOptionsClick = {
+                                                    if (isMultiSelectMode) {
+                                                        selectedBookIds = if (isSelected) selectedBookIds - book.id else selectedBookIds + book.id
+                                                    } else {
+                                                        state.onOpenBookDetails(it)
+                                                    }
+                                                },
+                                                isNew = book.id in uiState.newBookIds
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -364,7 +467,97 @@ fun BookshelfScreen(
                         onViewModeChange = { state.onViewModeSelected(it) },
                         onSortOrderChange = { state.onSortOrderSelected(it) },
                         onAppThemeChange = onAppThemeChange,
-                        onImportBookClick = { launchBookPicker() }
+                        onImportBookClick = { launchBookPicker() },
+                        onSelectMultipleClick = {
+                            isMultiSelectMode = !isMultiSelectMode
+                            selectedBookIds = emptySet()
+                        },
+                        onCheckUpdatesClick = onCheckUpdatesClick,
+                        onAboutClick = { showAboutDialog = true }
+                    )
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isMultiSelectMode,
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
+                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 92.dp, start = 20.dp, end = 20.dp)
+                ) {
+                    io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassSurface(
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        elevation = 8.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(FolioTheme.extendedColors.accent.copy(alpha = 0.16f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "${selectedBookIds.size}",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FolioTheme.extendedColors.accent
+                                )
+                            }
+                            TextButton(
+                                enabled = selectedBookIds.isNotEmpty(),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                onClick = {
+                                    regularBooks.filter { it.id in selectedBookIds }.forEach { state.onToggleRead(it) }
+                                    isMultiSelectMode = false
+                                    selectedBookIds = emptySet()
+                                }
+                            ) { Text("Read", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
+                            TextButton(
+                                enabled = selectedBookIds.isNotEmpty(),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                onClick = {
+                                    regularBooks.filter { it.id in selectedBookIds }.forEach { state.onRemoveBook(it) }
+                                    isMultiSelectMode = false
+                                    selectedBookIds = emptySet()
+                                }
+                            ) { Text("Delete", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error) }
+                            TextButton(
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                onClick = {
+                                    isMultiSelectMode = false
+                                    selectedBookIds = emptySet()
+                                }
+                            ) { Text("Done", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                }
+
+                if (showAboutDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showAboutDialog = false },
+                        title = { Text("Folio v1.6") },
+                        text = {
+                            Text("An Apple Books-inspired EPUB & PDF reader for Android with Kyant0 Liquid Glass, page curl animations, highlights, and in-app updates.")
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    showAboutDialog = false
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://github.com/tejesh-zephaniah/Folio")
+                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(intent)
+                                }
+                            ) { Text("GitHub") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showAboutDialog = false }) { Text("Close") }
+                        }
                     )
                 }
 

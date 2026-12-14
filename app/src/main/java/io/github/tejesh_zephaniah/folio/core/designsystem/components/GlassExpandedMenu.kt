@@ -93,6 +93,7 @@ internal val LocalGlassMenuHost = staticCompositionLocalOf<GlassMenuHostState?> 
 internal class GlassMenuScrubState {
     data class Entry(val bounds: Rect, val onClick: () -> Unit)
     val items = mutableStateMapOf<Any, Entry>()
+    var menuCoords by mutableStateOf<LayoutCoordinates?>(null)
     var hoveredKey by mutableStateOf<Any?>(null)
     var isScrubbing by mutableStateOf(false)
     var pointerOffsetYFraction by mutableStateOf(0f)
@@ -280,6 +281,7 @@ private fun LiquidMenuContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp, horizontal = 4.dp)
+                .onGloballyPositioned { scrubState.menuCoords = it }
                 .pointerInput(scrubState) {
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -454,8 +456,20 @@ fun GlassMenuItem(
             .fillMaxWidth()
             .onGloballyPositioned { coords ->
                 if (scrubState != null) {
+                    val parent = scrubState.menuCoords
+                    val bounds = if (parent != null && parent.isAttached && coords.isAttached) {
+                        val pos = parent.localPositionOf(coords, androidx.compose.ui.geometry.Offset.Zero)
+                        Rect(
+                            left = pos.x,
+                            top = pos.y,
+                            right = pos.x + coords.size.width.toFloat(),
+                            bottom = pos.y + coords.size.height.toFloat()
+                        )
+                    } else {
+                        coords.boundsInParent()
+                    }
                     scrubState.items[itemKey] = GlassMenuScrubState.Entry(
-                        bounds = coords.boundsInParent(),
+                        bounds = bounds,
                         onClick = onClick
                     )
                 }

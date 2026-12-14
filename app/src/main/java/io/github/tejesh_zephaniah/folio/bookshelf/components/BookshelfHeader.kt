@@ -2,6 +2,7 @@ package io.github.tejesh_zephaniah.folio.bookshelf.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +52,9 @@ fun BookshelfHeader(
     onSortOrderChange: (SortOrder) -> Unit,
     onAppThemeChange: (AppThemeMode) -> Unit,
     onImportBookClick: () -> Unit = {},
+    onSelectMultipleClick: () -> Unit = {},
+    onCheckUpdatesClick: () -> Unit = {},
+    onAboutClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -69,7 +73,10 @@ fun BookshelfHeader(
             onViewModeChange = onViewModeChange,
             onSortOrderChange = onSortOrderChange,
             onAppThemeChange = onAppThemeChange,
-            onImportBookClick = onImportBookClick
+            onImportBookClick = onImportBookClick,
+            onSelectMultipleClick = onSelectMultipleClick,
+            onCheckUpdatesClick = onCheckUpdatesClick,
+            onAboutClick = onAboutClick
         )
     }
 }
@@ -96,9 +103,13 @@ fun BookshelfActionButtons(
     onSortOrderChange: (SortOrder) -> Unit,
     onAppThemeChange: (AppThemeMode) -> Unit,
     onImportBookClick: () -> Unit = {},
+    onSelectMultipleClick: () -> Unit = {},
+    onCheckUpdatesClick: () -> Unit = {},
+    onAboutClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var isAppearanceMenuOpen by remember { mutableStateOf(false) }
+    var showMoreThemes by remember { mutableStateOf(false) }
     var isLayoutMenuOpen by remember { mutableStateOf(false) }
 
     // Top-right circular Liquid Glass controls
@@ -178,14 +189,21 @@ fun BookshelfActionButtons(
 
                 GlassExpandedMenu(
                     expanded = isAppearanceMenuOpen,
-                    onDismissRequest = { isAppearanceMenuOpen = false },
+                    onDismissRequest = {
+                        isAppearanceMenuOpen = false
+                        showMoreThemes = false
+                    },
                     offset = IntOffset(x = 0, y = menuOffsetY),
                     transformOrigin = TransformOrigin(0.95f, 0.05f),
                     anchorCoords = appearanceAnchor
                 ) {
                     GlassMenuSectionHeader(title = "APPEARANCE")
 
-                    AppThemeMode.entries.forEach { mode ->
+                    listOf(
+                        AppThemeMode.SYSTEM,
+                        AppThemeMode.LIGHT,
+                        AppThemeMode.DARK
+                    ).forEach { mode ->
                         GlassMenuItem(
                             text = mode.displayName,
                             isSelected = mode == appThemeMode,
@@ -195,6 +213,72 @@ fun BookshelfActionButtons(
                             }
                         )
                     }
+
+                    val customThemes = listOf(
+                        AppThemeMode.BLUSH_BLOOM,
+                        AppThemeMode.WALNUT_LIBRARY,
+                        AppThemeMode.COPPER_HORIZON
+                    )
+                    val hasCustomSelected = appThemeMode in customThemes
+                    GlassMenuItem(
+                        text = if (showMoreThemes) "More Themes  ▴" else "More Themes  ▾",
+                        isSelected = hasCustomSelected && !showMoreThemes,
+                        onClick = { showMoreThemes = !showMoreThemes }
+                    )
+
+                    androidx.compose.animation.AnimatedVisibility(visible = showMoreThemes) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            customThemes.forEach { mode ->
+                                GlassMenuItem(
+                                    text = mode.displayName,
+                                    isSelected = mode == appThemeMode,
+                                    onClick = {
+                                        onAppThemeChange(mode)
+                                        isAppearanceMenuOpen = false
+                                        showMoreThemes = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    androidx.compose.material3.HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        color = FolioTheme.extendedColors.glassBorderEnd.copy(alpha = 0.5f)
+                    )
+
+                    GlassMenuSectionHeader(title = "LIBRARY")
+                    GlassMenuItem(
+                        text = "Select Multiple",
+                        isSelected = false,
+                        onClick = {
+                            isAppearanceMenuOpen = false
+                            onSelectMultipleClick()
+                        }
+                    )
+
+                    androidx.compose.material3.HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        color = FolioTheme.extendedColors.glassBorderEnd.copy(alpha = 0.5f)
+                    )
+
+                    GlassMenuSectionHeader(title = "FOLIO")
+                    GlassMenuItem(
+                        text = "Check for Updates",
+                        isSelected = false,
+                        onClick = {
+                            isAppearanceMenuOpen = false
+                            onCheckUpdatesClick()
+                        }
+                    )
+                    GlassMenuItem(
+                        text = "About Folio",
+                        isSelected = false,
+                        onClick = {
+                            isAppearanceMenuOpen = false
+                            onAboutClick()
+                        }
+                    )
                 }
             }
     }

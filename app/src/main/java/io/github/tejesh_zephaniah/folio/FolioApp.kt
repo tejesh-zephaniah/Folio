@@ -291,7 +291,12 @@ fun FolioApp(
                                                     onBookOpen = { openBook(it) },
                                                     onBookOptions = bookshelfState::onOpenBookDetails,
                                                     onNavigateToLibrary = { currentTab = FolioTab.Library },
-                                                    onNavigateToExplore = { currentTab = FolioTab.Explore }
+                                                    onNavigateToExplore = { currentTab = FolioTab.Explore },
+                                                    appThemeMode = appThemeMode,
+                                                    onAppThemeChange = { newMode ->
+                                                        appThemeMode = newMode
+                                                        PreferencesManager.setAppThemeMode(context, newMode)
+                                                    }
                                                 )
                                             }
 
@@ -304,7 +309,22 @@ fun FolioApp(
                                                         PreferencesManager.setAppThemeMode(context, newMode)
                                                     },
                                                     onBookOpen = { openBook(it) },
-                                                    onImportBooks = ::importBooks
+                                                    onImportBooks = ::importBooks,
+                                                    onCheckUpdatesClick = {
+                                                        appScope.launch {
+                                                            val found = AppUpdater.checkForUpdate(context)
+                                                            if (found != null) {
+                                                                availableUpdate = found
+                                                                updateDismissed = false
+                                                            } else {
+                                                                android.widget.Toast.makeText(
+                                                                    context,
+                                                                    "You're on the latest version",
+                                                                    android.widget.Toast.LENGTH_SHORT
+                                                                ).show()
+                                                            }
+                                                        }
+                                                    }
                                                 )
                                             }
 

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,6 +87,58 @@ fun SearchScreen(
                 it.title.lowercase().contains(q) ||
                 it.author.lowercase().contains(q) ||
                 it.genre.lowercase().contains(q)
+            }
+        }
+    }
+
+    data class AnnotationMatch(
+        val id: String,
+        val book: Book,
+        val kind: String,
+        val text: String
+    )
+
+    val allAnnotations by produceState<List<AnnotationMatch>>(emptyList(), allBooks) {
+        val collected = mutableListOf<AnnotationMatch>()
+        for (book in allBooks) {
+            repository.getBookmarks(book.id).forEach { bm ->
+                val label = bm.excerpt.ifBlank { bm.title.ifBlank { bm.chapter } }
+                if (label.isNotBlank()) {
+                    collected += AnnotationMatch(
+                        id = "bm_${bm.id}",
+                        book = book,
+                        kind = "Bookmark · ${(bm.progression * 100).toInt()}%",
+                        text = label
+                    )
+                }
+            }
+            repository.getHighlights(book.id).forEach { hl ->
+                val snippet = runCatching {
+                    org.json.JSONObject(hl.locatorJson)
+                        .optJSONObject("text")
+                        ?.optString("highlight")
+                        ?.trim()
+                }.getOrNull().orEmpty()
+                if (snippet.isNotBlank()) {
+                    collected += AnnotationMatch(
+                        id = "hl_${hl.id}",
+                        book = book,
+                        kind = "Highlight",
+                        text = snippet
+                    )
+                }
+            }
+        }
+        value = collected
+    }
+
+    val annotationResults = remember(searchQuery, allAnnotations) {
+        if (searchQuery.isBlank()) {
+            emptyList()
+        } else {
+            val q = searchQuery.trim().lowercase()
+            allAnnotations.filter {
+                it.text.lowercase().contains(q) || it.book.title.lowercase().contains(q)
             }
         }
     }
@@ -318,7 +371,7 @@ fun SearchScreen(
                         }
                     }
                 }
-            } else if (searchResults.isEmpty()) {
+            } else if (searchResults.isEmpty() && annotationResults.isEmpty()) {
                 // Empty Results State
                 Box(
                     modifier = Modifier
@@ -381,8 +434,9 @@ fun SearchScreen(
                 }
             } else {
                 // Results List
+                val totalCount = searchResults.size + annotationResults.size
                 Text(
-                    text = "${searchResults.size} RESULT${if (searchResults.size > 1) "S" else ""}",
+                    text = "$totalCount RESULT${if (totalCount > 1) "S" else ""}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.2.sp,
@@ -410,6 +464,57 @@ fun SearchScreen(
                             onBookOpen = onBookOpen,
                             onBookOptions = onBookOptions
                         )
+                    }
+
+                    if (annotationResults.isNotEmpty()) {
+                        item(key = "annotations_header") {
+                            Text(
+                                text = "BOOKMARKS & HIGHLIGHTS",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp,
+                                color = FolioTheme.extendedColors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
+                        }
+                        items(
+                            items = annotationResults,
+                            key = { it.id }
+                        ) { match ->
+                            val cardShape = RoundedCornerShape(16.dp)
+                            GlassSurface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(cardShape)
+                                    .border(0.6.dp, glassBorder, cardShape)
+                                    .clickable { onBookOpen(match.book) },
+                                shape = cardShape,
+                                elevation = 4.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "${match.book.title} · ${match.kind}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = FolioTheme.extendedColors.accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = match.text,
+                                        fontSize = 14.sp,
+                                        color = FolioTheme.extendedColors.textPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

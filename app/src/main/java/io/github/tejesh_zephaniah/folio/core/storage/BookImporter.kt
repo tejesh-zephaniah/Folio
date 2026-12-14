@@ -163,20 +163,9 @@ object BookImporter {
                         }
                     }
 
-                    if (extension != "pdf") {
-                        val positionsList = try {
-                            publication.positions()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Could not read EPUB positions during import", e)
-                            emptyList()
-                        }
-                        if (positionsList.isNotEmpty()) {
-                            totalPages = positionsList.size
-                        } else if (publication.readingOrder.isNotEmpty()) {
-                            totalPages = publication.readingOrder.size
-                        }
+                    if (extension != "pdf" && publication.readingOrder.isNotEmpty()) {
+                        // Defer expensive positions() calculation until the reader opens the book.
+                        totalPages = publication.readingOrder.size
                     }
                 }
             } catch (e: CancellationException) {

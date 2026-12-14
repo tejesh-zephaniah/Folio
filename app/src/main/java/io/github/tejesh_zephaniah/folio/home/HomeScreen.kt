@@ -1,5 +1,6 @@
 package io.github.tejesh_zephaniah.folio.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -27,15 +28,24 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.drawBackdrop
@@ -43,11 +53,15 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioBookBadgeIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioLibraryIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassExpandedMenu
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassMenuItem
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassMenuSectionHeader
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassSurface
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.TactileBookCover
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.kyant.LiquidButton
 import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
+import io.github.tejesh_zephaniah.folio.core.storage.AppThemeMode
 import io.github.tejesh_zephaniah.folio.data.model.Book
 
 @Composable
@@ -58,6 +72,8 @@ fun HomeScreen(
     onBookOptions: (Book) -> Unit,
     onNavigateToLibrary: () -> Unit,
     onNavigateToExplore: () -> Unit,
+    appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    onAppThemeChange: (AppThemeMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -87,13 +103,76 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "Home",
                     style = MaterialTheme.typography.displayLarge,
                     color = FolioTheme.extendedColors.textPrimary
                 )
+
+                var isThemeMenuExpanded by remember { mutableStateOf(false) }
+                var themeAnchorCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                val iconTint = FolioTheme.extendedColors.textPrimary
+                Box(modifier = Modifier.onGloballyPositioned { themeAnchorCoords = it }) {
+                    if (liquidBackdrop != null) {
+                        LiquidButton(
+                            onClick = { isThemeMenuExpanded = !isThemeMenuExpanded },
+                            backdrop = liquidBackdrop,
+                            blurDp = 4f,
+                            refractionHeightDp = 7f,
+                            refractionAmountDp = 12f,
+                            surfaceColor = MaterialTheme.colorScheme.surface.copy(
+                                alpha = if (isDark) 0.44f else 0.52f
+                            ),
+                            contentPadding = PaddingValues(10.dp)
+                        ) {
+                            Canvas(modifier = Modifier.size(18.dp)) {
+                                val r = size.minDimension * 0.42f
+                                drawCircle(
+                                    color = iconTint,
+                                    radius = r,
+                                    style = Stroke(width = 1.8.dp.toPx())
+                                )
+                                drawArc(
+                                    color = iconTint,
+                                    startAngle = -90f,
+                                    sweepAngle = 180f,
+                                    useCenter = true,
+                                    topLeft = Offset(center.x - r, center.y - r),
+                                    size = androidx.compose.ui.geometry.Size(r * 2f, r * 2f)
+                                )
+                            }
+                        }
+                    }
+
+                    GlassExpandedMenu(
+                        expanded = isThemeMenuExpanded,
+                        onDismissRequest = { isThemeMenuExpanded = false },
+                        anchorCoords = themeAnchorCoords,
+                        offset = IntOffset(0, 12)
+                    ) {
+                        GlassMenuSectionHeader("THEME")
+                        listOf(
+                            AppThemeMode.SYSTEM to "System Default",
+                            AppThemeMode.LIGHT to "Light",
+                            AppThemeMode.DARK to "Dark",
+                            AppThemeMode.BLUSH_BLOOM to "Blush Bloom",
+                            AppThemeMode.WALNUT_LIBRARY to "Walnut Library",
+                            AppThemeMode.COPPER_HORIZON to "Copper Horizon"
+                        ).forEach { (mode, label) ->
+                            GlassMenuItem(
+                                text = label,
+                                isSelected = appThemeMode == mode,
+                                onClick = {
+                                    onAppThemeChange(mode)
+                                    isThemeMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
 
             if (continueReadingBook != null) {
