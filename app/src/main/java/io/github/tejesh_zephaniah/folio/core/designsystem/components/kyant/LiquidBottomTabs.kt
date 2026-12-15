@@ -17,8 +17,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,6 +36,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
@@ -48,6 +51,9 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.ChristmasDockSnowOverlay
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.ChristmasDockSnowState
+import io.github.tejesh_zephaniah.folio.core.designsystem.theme.LocalShowChristmasEffects
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -62,6 +68,8 @@ internal fun LiquidBottomTabs(
     content: @Composable RowScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val isChristmas = LocalShowChristmasEffects.current
+    val dockSnowState = if (isChristmas) remember { ChristmasDockSnowState() } else null
     val isLightTheme = colors.background.luminance() >= 0.45f
     val accentColor = if (isLightTheme) {
         colorLerp(colors.primary, Color(0xFF281207), 0.68f)
@@ -111,6 +119,12 @@ internal fun LiquidBottomTabs(
                 onDragStarted = {
                     hasDragged = false
                     totalDrag = 0f
+                    dockSnowState?.disturb(
+                        normX = ((value + 0.5f) / tabsCount).fastCoerceIn(0f, 1f),
+                        velocityX = 0f,
+                        radius = 0.14f,
+                        isSlide = false
+                    )
                 },
                 onDragStopped = {
                     if (hasDragged) {
@@ -133,9 +147,14 @@ internal fun LiquidBottomTabs(
                         hasDragged = true
                     }
                     if (hasDragged) {
-                        updateValue(
-                            (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
-                                .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                        val nextVal = (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
+                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                        updateValue(nextVal)
+                        dockSnowState?.disturb(
+                            normX = ((if (isLtr) nextVal + 0.5f else tabsCount - nextVal - 0.5f) / tabsCount).fastCoerceIn(0f, 1f),
+                            velocityX = dragAmount.x * 85f,
+                            radius = 0.12f,
+                            isSlide = true
                         )
                         animationScope.launch {
                             offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
@@ -144,9 +163,20 @@ internal fun LiquidBottomTabs(
                 }
             )
         }
+        var isInitialMount by remember { mutableStateOf(true) }
         LaunchedEffect(selectedTabIndex) {
             if (dampedDragAnimation.targetValue.fastRoundToInt() != selectedTabIndex) {
                 dampedDragAnimation.animateToValue(selectedTabIndex.toFloat())
+            }
+            if (isInitialMount) {
+                isInitialMount = false
+            } else {
+                dockSnowState?.disturb(
+                    normX = ((selectedTabIndex + 0.5f) / tabsCount).fastCoerceIn(0f, 1f),
+                    velocityX = 0f,
+                    radius = 0.16f,
+                    isSlide = false
+                )
             }
         }
 
@@ -295,5 +325,17 @@ internal fun LiquidBottomTabs(
                 .height(52f.dp)
                 .fillMaxWidth(1f / tabsCount)
         )
+
+        if (dockSnowState != null) {
+            ChristmasDockSnowOverlay(
+                state = dockSnowState,
+                modifier = Modifier
+                    .matchParentSize()
+                    .zIndex(10f)
+                    .graphicsLayer {
+                        translationX = panelOffset
+                    }
+            )
+        }
     }
 }

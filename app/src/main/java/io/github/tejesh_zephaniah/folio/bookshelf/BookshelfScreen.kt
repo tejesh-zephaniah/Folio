@@ -315,7 +315,8 @@ fun BookshelfScreen(
                                                     state.onOpenBookDetails(it)
                                                 }
                                             },
-                                            isNew = book.id in uiState.newBookIds
+                                            isNew = book.id in uiState.newBookIds,
+                                            interceptChristmasOpen = !isMultiSelectMode
                                         )
                                         androidx.compose.animation.AnimatedVisibility(
                                             visible = isMultiSelectMode,
@@ -437,7 +438,8 @@ fun BookshelfScreen(
                                                         state.onOpenBookDetails(it)
                                                     }
                                                 },
-                                                isNew = book.id in uiState.newBookIds
+                                                isNew = book.id in uiState.newBookIds,
+                                                interceptChristmasOpen = !isMultiSelectMode
                                             )
                                         }
                                     }
@@ -537,9 +539,14 @@ fun BookshelfScreen(
                 }
 
                 if (showAboutDialog) {
+                    val appVersion = remember(context) {
+                        runCatching {
+                            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                        }.getOrNull() ?: "1.7"
+                    }
                     AlertDialog(
                         onDismissRequest = { showAboutDialog = false },
-                        title = { Text("Folio v1.6") },
+                        title = { Text("Folio v$appVersion") },
                         text = {
                             Text("An Apple Books-inspired EPUB & PDF reader for Android with Kyant0 Liquid Glass, page curl animations, highlights, and in-app updates.")
                         },

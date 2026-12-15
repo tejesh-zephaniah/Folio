@@ -42,9 +42,11 @@ import androidx.compose.ui.unit.sp
 import io.github.tejesh_zephaniah.folio.bookshelf.ActiveExploreDownload
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.CoverStyle
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioMoreDotsIcon
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.ChristmasBookCoverHost
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.TactileBookCover
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.CoverPalette
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
+import io.github.tejesh_zephaniah.folio.core.designsystem.theme.LocalShowChristmasEffects
 import io.github.tejesh_zephaniah.folio.data.model.Book
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.delay
@@ -55,8 +57,10 @@ fun BookGridItem(
     onBookClick: (Book) -> Unit,
     onOptionsClick: (Book) -> Unit,
     isNew: Boolean = false,
+    interceptChristmasOpen: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val isChristmas = LocalShowChristmasEffects.current
     var longPressPopped by remember { mutableStateOf(false) }
     val popScale by animateFloatAsState(
         targetValue = if (longPressPopped) 1.07f else 1f,
@@ -82,19 +86,28 @@ fun BookGridItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // Book Cover with Realistic Depth and Embedded Artwork Support
-        TactileBookCover(
-            title = book.title,
-            author = book.author,
-            palette = book.palette,
-            style = book.coverStyle,
-            coverPath = book.coverPath,
-            modifier = Modifier.fillMaxWidth(),
-            elevation = 9.dp,
-            onClick = { onBookClick(book) },
-            onLongClick = { longPressPopped = true },
-            libraryFinish = true,
-            isNew = isNew
-        )
+        ChristmasBookCoverHost(
+            book = book,
+            isNew = isNew,
+            enabled = isChristmas,
+            interceptOpen = interceptChristmasOpen,
+            onOpen = { onBookClick(book) },
+            modifier = Modifier.fillMaxWidth()
+        ) { effectiveClick ->
+            TactileBookCover(
+                title = book.title,
+                author = book.author,
+                palette = book.palette,
+                style = book.coverStyle,
+                coverPath = book.coverPath,
+                modifier = Modifier.fillMaxWidth(),
+                elevation = 9.dp,
+                onClick = effectiveClick,
+                onLongClick = { longPressPopped = true },
+                libraryFinish = true,
+                isNew = isNew && !isChristmas
+            )
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -175,8 +188,10 @@ fun BookListItem(
     onBookClick: (Book) -> Unit,
     onOptionsClick: (Book) -> Unit,
     isNew: Boolean = false,
+    interceptChristmasOpen: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val isChristmas = LocalShowChristmasEffects.current
     var longPressPopped by remember { mutableStateOf(false) }
     val popScale by animateFloatAsState(
         targetValue = if (longPressPopped) 1.04f else 1f,
@@ -191,40 +206,48 @@ fun BookListItem(
         }
     }
 
-    Row(
+    ChristmasBookCoverHost(
+        book = book,
+        isNew = isNew,
+        enabled = isChristmas,
+        interceptOpen = interceptChristmasOpen,
+        onOpen = { onBookClick(book) },
         modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = popScale
-                scaleY = popScale
-            }
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(
-                onClick = { onBookClick(book) },
-                onLongClick = { longPressPopped = true },
-                onLongClickLabel = "Book options"
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Miniature Cover Thumbnail
-        TactileBookCover(
-            title = book.title,
-            author = book.author,
-            palette = book.palette,
-            style = book.coverStyle,
-            coverPath = book.coverPath,
-            modifier = Modifier.width(52.dp),
-            elevation = 4.dp,
-            libraryFinish = true
-        )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        // Book Info
-        Column(
-            modifier = Modifier.weight(1f)
+    ) { effectiveClick ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = popScale
+                    scaleY = popScale
+                }
+                .clip(RoundedCornerShape(12.dp))
+                .combinedClickable(
+                    onClick = effectiveClick,
+                    onLongClick = { longPressPopped = true },
+                    onLongClickLabel = "Book options"
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            // Miniature Cover Thumbnail
+            TactileBookCover(
+                title = book.title,
+                author = book.author,
+                palette = book.palette,
+                style = book.coverStyle,
+                coverPath = book.coverPath,
+                modifier = Modifier.width(52.dp),
+                elevation = 4.dp,
+                libraryFinish = true
+            )
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Book Info
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -279,23 +302,24 @@ fun BookListItem(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // Accessible 48x48dp 3-dots touch target
-        val interactionSource = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = ripple(bounded = true, radius = 20.dp),
-                    onClick = { onOptionsClick(book) }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            FolioMoreDotsIcon(
-                tint = FolioTheme.extendedColors.textSecondary,
-                modifier = Modifier.size(18.dp)
-            )
+            // Accessible 48x48dp 3-dots touch target
+            val interactionSource = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(bounded = true, radius = 20.dp),
+                        onClick = { onOptionsClick(book) }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                FolioMoreDotsIcon(
+                    tint = FolioTheme.extendedColors.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

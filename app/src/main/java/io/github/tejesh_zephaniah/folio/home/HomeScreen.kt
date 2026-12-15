@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.ChristmasBookCoverHost
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioBookBadgeIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioLibraryIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.GlassExpandedMenu
@@ -61,6 +62,7 @@ import io.github.tejesh_zephaniah.folio.core.designsystem.components.TactileBook
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.kyant.LiquidButton
 import io.github.tejesh_zephaniah.folio.core.designsystem.effects.LocalLiquidBackdrop
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
+import io.github.tejesh_zephaniah.folio.core.designsystem.theme.LocalShowChristmasEffects
 import io.github.tejesh_zephaniah.folio.core.storage.AppThemeMode
 import io.github.tejesh_zephaniah.folio.data.model.Book
 
@@ -160,7 +162,8 @@ fun HomeScreen(
                             AppThemeMode.DARK to "Dark",
                             AppThemeMode.BLUSH_BLOOM to "Blush Bloom",
                             AppThemeMode.WALNUT_LIBRARY to "Walnut Library",
-                            AppThemeMode.COPPER_HORIZON to "Copper Horizon"
+                            AppThemeMode.COPPER_HORIZON to "Copper Horizon",
+                            AppThemeMode.CHRISTMAS to "Winterland"
                         ).forEach { (mode, label) ->
                             GlassMenuItem(
                                 text = label,
@@ -407,15 +410,26 @@ fun HomeScreen(
                                         ),
                                     horizontalAlignment = Alignment.Start
                                 ) {
-                                    TactileBookCover(
-                                        title = book.title,
-                                        author = book.author,
-                                        palette = book.palette,
-                                        style = book.coverStyle,
-                                        coverPath = book.coverPath,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        elevation = 8.dp
-                                    )
+                                    ChristmasBookCoverHost(
+                                        book = book,
+                                        isNew = false,
+                                        enabled = LocalShowChristmasEffects.current,
+                                        interceptOpen = true,
+                                        onOpen = { onBookOpen(book) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { effectiveClick ->
+                                        TactileBookCover(
+                                            title = book.title,
+                                            author = book.author,
+                                            palette = book.palette,
+                                            style = book.coverStyle,
+                                            coverPath = book.coverPath,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            elevation = 8.dp,
+                                            onClick = effectiveClick,
+                                            onLongClick = { onBookOptions(book) }
+                                        )
+                                    }
 
                                     Spacer(modifier = Modifier.height(8.dp))
 

@@ -217,7 +217,8 @@ fun BookshelfActionButtons(
                     val customThemes = listOf(
                         AppThemeMode.BLUSH_BLOOM,
                         AppThemeMode.WALNUT_LIBRARY,
-                        AppThemeMode.COPPER_HORIZON
+                        AppThemeMode.COPPER_HORIZON,
+                        AppThemeMode.CHRISTMAS
                     )
                     val hasCustomSelected = appThemeMode in customThemes
                     GlassMenuItem(

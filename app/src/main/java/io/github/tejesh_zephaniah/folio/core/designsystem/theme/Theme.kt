@@ -33,6 +33,10 @@ data class FolioExtendedColors(
     val accent: Color
 )
 
+val LocalAppThemeMode = staticCompositionLocalOf { AppThemeMode.SYSTEM }
+
+val LocalShowChristmasEffects = staticCompositionLocalOf { false }
+
 val LocalFolioExtendedColors = staticCompositionLocalOf {
     FolioExtendedColors(
         glassBackground = GlassLightBackground,
@@ -106,6 +110,25 @@ private val BlushBloom = libraryPalette(0xFFF9D9E8, 0xFFFFF6FB, 0xFFF3D7E5, 0xFF
 private val WalnutLibrary = libraryPalette(0xFFE6C4A7, 0xFFFCF1E5, 0xFFE8CFB9, 0xFF30211B, 0xFF7C452B)
 private val CopperHorizon = libraryPalette(0xFFE4ECEE, 0xFFF6F8F8, 0xFFDEE7EA, 0xFF23363E, 0xFF8D462C)
 
+private val ChristmasPalette = FolioDarkColorScheme.copy(
+    primary = Color(0xFFD6453A),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF273F37),
+    onPrimaryContainer = Color(0xFFF4EFE6),
+    secondary = Color(0xFFE5B454),
+    onSecondary = Color(0xFF1F1609),
+    secondaryContainer = Color(0xFF1E352E),
+    onSecondaryContainer = Color(0xFFF4EFE6),
+    background = Color(0xFF0C1A17),
+    onBackground = Color(0xFFF4EFE6),
+    surface = Color(0xFF142723),
+    onSurface = Color(0xFFF4EFE6),
+    surfaceVariant = Color(0xFF1D352F),
+    onSurfaceVariant = Color(0xFFB7C9BF),
+    outline = Color(0xFF34524A),
+    outlineVariant = Color(0xFF243C36)
+)
+
 @Composable
 fun FolioTheme(
     appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
@@ -113,7 +136,7 @@ fun FolioTheme(
 ) {
     val darkTheme = when (appThemeMode) {
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
-        AppThemeMode.DARK -> true
+        AppThemeMode.DARK, AppThemeMode.CHRISTMAS -> true
         else -> false
     }
 
@@ -121,19 +144,21 @@ fun FolioTheme(
         AppThemeMode.BLUSH_BLOOM -> BlushBloom
         AppThemeMode.WALNUT_LIBRARY -> WalnutLibrary
         AppThemeMode.COPPER_HORIZON -> CopperHorizon
+        AppThemeMode.CHRISTMAS -> ChristmasPalette
         else -> null
     }
     val colorScheme = customPalette ?: if (darkTheme) FolioDarkColorScheme else FolioLightColorScheme
 
     val extendedColors = if (customPalette != null) {
+        val isChristmas = appThemeMode == AppThemeMode.CHRISTMAS
         FolioExtendedColors(
-            glassBackground = customPalette.surface.copy(alpha = 0.90f),
-            glassBorderStart = customPalette.outlineVariant,
-            glassBorderEnd = customPalette.outlineVariant,
+            glassBackground = customPalette.surface.copy(alpha = if (isChristmas) 0.84f else 0.90f),
+            glassBorderStart = if (isChristmas) Color(0x40F5EFE2) else customPalette.outlineVariant,
+            glassBorderEnd = if (isChristmas) Color(0x2088B8C8) else customPalette.outlineVariant,
             glassShadow = GlassAmbientShadow,
             textPrimary = customPalette.onSurface,
             textSecondary = customPalette.onSurfaceVariant,
-            textTertiary = lerp(customPalette.onSurfaceVariant, customPalette.background, 0.16f),
+            textTertiary = lerp(customPalette.onSurfaceVariant, customPalette.background, 0.24f),
             accent = customPalette.primary
         )
     } else if (darkTheme) {
@@ -175,7 +200,8 @@ fun FolioTheme(
     }
 
     CompositionLocalProvider(
-        LocalFolioExtendedColors provides extendedColors
+        LocalFolioExtendedColors provides extendedColors,
+        LocalAppThemeMode provides appThemeMode
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

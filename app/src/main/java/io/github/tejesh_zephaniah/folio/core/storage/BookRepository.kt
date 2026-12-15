@@ -76,6 +76,14 @@ class BookRepository private constructor(context: Context) {
         }
     }
 
+    suspend fun touchBookOpened(id: String) = withContext(Dispatchers.IO) {
+        synchronized(booksLock) {
+            if (dbHelper.touchBookLastReadAt(id) > 0) {
+                publishBooks()
+            }
+        }
+    }
+
     suspend fun renameBook(id: String, newTitle: String) = withContext(Dispatchers.IO) {
         synchronized(booksLock) {
             dbHelper.renameBook(id, newTitle)

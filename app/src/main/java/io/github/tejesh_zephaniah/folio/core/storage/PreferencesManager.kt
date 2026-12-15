@@ -12,7 +12,8 @@ enum class AppThemeMode(val displayName: String) {
     DARK("Dark Mode"),
     BLUSH_BLOOM("Blush Bloom"),
     WALNUT_LIBRARY("Walnut Library"),
-    COPPER_HORIZON("Copper Horizon")
+    COPPER_HORIZON("Copper Horizon"),
+    CHRISTMAS("Winterland")
 }
 
 enum class ReaderThemeMode(
@@ -81,13 +82,13 @@ object PreferencesManager {
         getPrefs(context).edit().putString(KEY_RECENTLY_READ_LIST, trimmed.joinToString(",")).apply()
     }
 
-    // App Theme Mode (System / Light / Dark)
+    // App Theme Mode (Winterland default for holiday release)
     fun getAppThemeMode(context: Context): AppThemeMode {
-        val name = getPrefs(context).getString(KEY_APP_THEME, AppThemeMode.SYSTEM.name)
+        val name = getPrefs(context).getString(KEY_APP_THEME, AppThemeMode.CHRISTMAS.name)
         return try {
-            AppThemeMode.valueOf(name ?: AppThemeMode.SYSTEM.name)
+            AppThemeMode.valueOf(name ?: AppThemeMode.CHRISTMAS.name)
         } catch (_: Exception) {
-            AppThemeMode.SYSTEM
+            AppThemeMode.CHRISTMAS
         }
     }
 

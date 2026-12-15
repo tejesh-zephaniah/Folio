@@ -75,6 +75,7 @@ import io.github.tejesh_zephaniah.folio.bookshelf.BookActions
 import io.github.tejesh_zephaniah.folio.bookshelf.BookshelfScreen
 import io.github.tejesh_zephaniah.folio.bookshelf.rememberBookshelfState
 import io.github.tejesh_zephaniah.folio.core.FolioWebView
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.ChristmasAmbientBackground
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioBookBadgeIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioCloseIcon
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.FolioTab
@@ -92,6 +93,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.FolioTheme
+import io.github.tejesh_zephaniah.folio.core.designsystem.theme.LocalShowChristmasEffects
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.browsingBackdrop
 import io.github.tejesh_zephaniah.folio.core.storage.AppThemeMode
 import io.github.tejesh_zephaniah.folio.core.storage.BookImporter
@@ -206,6 +208,10 @@ fun FolioApp(
         bookshelfState.markBookOpened(latestBook.id)
         PreferencesManager.setLastOpenedBookId(context, latestBook.id)
         bookshelfState.refreshRecentlyRead(PreferencesManager.getRecentlyReadBookIds(context))
+        appScope.launch {
+            io.github.tejesh_zephaniah.folio.core.storage.BookRepository.getInstance(context)
+                .touchBookOpened(latestBook.id)
+        }
         currentScreen = FolioScreen.Reader(latestBook)
     }
 
@@ -252,27 +258,33 @@ fun FolioApp(
             ) { screen ->
                 when (screen) {
                     is FolioScreen.Browsing -> {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            var navigationHeight by remember { mutableIntStateOf(0) }
-                            val backdrop = rememberLayerBackdrop()
-                            val themeBackdrop = rememberLayerBackdrop()
-                            val searchGlassSource = rememberGlassSource()
-                            val isExploring = currentTab == FolioTab.Explore
-                            Box(
-                                Modifier.fillMaxSize().then(
-                                    if (isExploring) Modifier else Modifier.layerBackdrop(backdrop)
-                                )
-                            ) {
+                        val isExploring = currentTab == FolioTab.Explore
+                        CompositionLocalProvider(
+                            LocalShowChristmasEffects provides (appThemeMode == AppThemeMode.CHRISTMAS && !isExploring)
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                var navigationHeight by remember { mutableIntStateOf(0) }
+                                val backdrop = rememberLayerBackdrop()
+                                val themeBackdrop = rememberLayerBackdrop()
+                                val searchGlassSource = rememberGlassSource()
                                 Box(
-                                    Modifier.matchParentSize()
-                                        .layerBackdrop(themeBackdrop)
-                                        .captureGlassSource(searchGlassSource)
-                                        .browsingBackdrop(appThemeMode, MaterialTheme.colorScheme.background)
-                                )
-                                CompositionLocalProvider(
-                                    LocalSearchGlassSource provides searchGlassSource,
-                                    LocalLiquidBackdrop provides themeBackdrop
+                                    Modifier.fillMaxSize().then(
+                                        if (isExploring) Modifier else Modifier.layerBackdrop(backdrop)
+                                    )
                                 ) {
+                                    Box(
+                                        Modifier.matchParentSize()
+                                            .layerBackdrop(themeBackdrop)
+                                            .captureGlassSource(searchGlassSource)
+                                            .browsingBackdrop(appThemeMode, MaterialTheme.colorScheme.background)
+                                    )
+                                    ChristmasAmbientBackground(
+                                        visible = appThemeMode == AppThemeMode.CHRISTMAS && !isExploring
+                                    )
+                                    CompositionLocalProvider(
+                                        LocalSearchGlassSource provides searchGlassSource,
+                                        LocalLiquidBackdrop provides themeBackdrop
+                                    ) {
                                     TabGlide(currentTab) {
                                         when (currentTab) {
                                             FolioTab.Home -> {
@@ -436,6 +448,7 @@ fun FolioApp(
                                     )
                                 }
                             }
+                        }
                         }
                     }
 

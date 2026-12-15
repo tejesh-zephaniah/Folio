@@ -90,7 +90,8 @@ data class StoredBook(
             chapters = listOf(BookChapter(1, title, emptyList())),
             coverPath = coverPath,
             isFinished = isFinished,
-            addedAt = addedAt
+            addedAt = addedAt,
+            lastReadAt = lastReadAt
         )
     }
 }
@@ -287,6 +288,14 @@ class FolioDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
             if (pageCount > 1 && page == pageCount) {
                 put(COL_BOOK_IS_FINISHED, 1)
             }
+        }
+        return db.update(TABLE_BOOKS, values, "$COL_BOOK_ID = ?", arrayOf(id))
+    }
+
+    fun touchBookLastReadAt(id: String): Int {
+        val db = writableDatabase
+        val values = ContentValues().apply {
+            put(COL_BOOK_LAST_READ_AT, System.currentTimeMillis())
         }
         return db.update(TABLE_BOOKS, values, "$COL_BOOK_ID = ?", arrayOf(id))
     }

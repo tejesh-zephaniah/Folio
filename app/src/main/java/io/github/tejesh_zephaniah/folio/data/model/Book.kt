@@ -22,7 +22,8 @@ data class Book(
     val chapters: List<BookChapter>,
     val coverPath: String? = null,
     val isFinished: Boolean = false,
-    val addedAt: Long = 0
+    val addedAt: Long = 0,
+    val lastReadAt: Long = addedAt
 ) {
     val progressPercentage: Int
         get() = pagePercentage(currentPage, totalPages)

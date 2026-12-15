@@ -6,7 +6,9 @@ import io.github.tejesh_zephaniah.folio.bookshelf.BookshelfUiState
 import io.github.tejesh_zephaniah.folio.bookshelf.SortOrder
 import io.github.tejesh_zephaniah.folio.core.storage.AppThemeMode
 import io.github.tejesh_zephaniah.folio.core.storage.ReaderThemeMode
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.BookWinterKind
 import io.github.tejesh_zephaniah.folio.core.designsystem.components.CoverStyle
+import io.github.tejesh_zephaniah.folio.core.designsystem.components.computeBookWinterState
 import io.github.tejesh_zephaniah.folio.core.designsystem.theme.BookPalettes
 import io.github.tejesh_zephaniah.folio.data.model.Book
 import org.junit.Assert.assertEquals
@@ -122,7 +124,27 @@ class FolioUnitTest {
 
     @Test
     fun themeModes_haveValidEnums() {
-        assertEquals(6, AppThemeMode.entries.size)
+        assertEquals(7, AppThemeMode.entries.size)
         assertEquals(4, ReaderThemeMode.entries.size)
+    }
+
+    @Test
+    fun christmasWinterState_transitionsWithBookAge() {
+        val hourMs = 60L * 60L * 1000L
+        val now = 200L * hourMs
+        val warmBook = gatsby.copy(lastReadAt = now - 6L * hourMs)
+        val frostedBook = gatsby.copy(lastReadAt = now - 18L * hourMs)
+        val lightSnowBook = gatsby.copy(lastReadAt = now - 36L * hourMs)
+        val heavySnowBook = gatsby.copy(lastReadAt = now - 96L * hourMs)
+
+        assertEquals(BookWinterKind.GIFT, computeBookWinterState(warmBook, isNew = true, nowMs = now).kind)
+        assertEquals(BookWinterKind.WARM, computeBookWinterState(warmBook, isNew = false, nowMs = now).kind)
+        assertEquals(BookWinterKind.FROST, computeBookWinterState(frostedBook, isNew = false, nowMs = now).kind)
+
+        val lightSnow = computeBookWinterState(lightSnowBook, isNew = false, nowMs = now)
+        val heavySnow = computeBookWinterState(heavySnowBook, isNew = false, nowMs = now)
+        assertEquals(BookWinterKind.SNOW, lightSnow.kind)
+        assertEquals(BookWinterKind.SNOW, heavySnow.kind)
+        assertTrue(heavySnow.intensity > lightSnow.intensity)
     }
 }
