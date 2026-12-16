@@ -3,8 +3,6 @@
 Folio is an offline-first EPUB and PDF reader for Android. Heavily inspired by Apple Books, it pairs a personal library with a distraction-free reader and interactive page turns for EPUBs.
 
 <p>
-  <img src="docs/screenshots/library.png" alt="Folio Library in the Walnut Library theme" width="260">
-  <img src="docs/screenshots/epub-reader.png" alt="Reading the first chapter of Moby-Dick in Folio" width="260">
   <img src="docs/screenshots/screenshot-1.png" alt="Folio screenshot 1" width="260">
   <img src="docs/screenshots/screenshot-2.png" alt="Folio screenshot 2" width="260">
   <img src="docs/screenshots/screenshot-3.png" alt="Folio screenshot 3" width="260">
