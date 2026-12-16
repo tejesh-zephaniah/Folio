@@ -13,8 +13,9 @@ Folio is an offline-first EPUB and PDF reader for Android. Heavily inspired by A
 - **Interactive EPUB page turns.** Drag the page to curl it as you read. The page follows your finger through the turn.
 - **Progress and bookmarks.** Resume where you left off, save pages to revisit, and jump through a book using the progress slider.
 - **EPUB text controls.** Adjust the text size in steps and add or remove highlights as you read.
-- **App and reader themes.** Follow your system appearance or choose Light Mode, Dark Mode, Blush Bloom, Walnut Library, or Copper Horizon. The reader has separate options in Warm Paper, Sepia, Dark, and White.
+- **App and reader themes.** Follow your system appearance or choose Light Mode, Dark Mode, Blush Bloom, Walnut Library, Copper Horizon, or **Winterland** (a cozy holiday theme with falling snow, interactive Liquid Glass snow, and seasonal book cover frost/snow outside the reader). The reader has separate options in Warm Paper, Sepia, Dark, and White.
 - **Explore.** Browse a third-party book site inside Folio. Completed EPUB and PDF downloads appear at the top of your local library. Explore requires an internet connection.
+- **In-app updates.** Check for new GitHub releases and install updates directly from within Folio.
 
 ## Installation
 

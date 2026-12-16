@@ -41,6 +41,7 @@ object PreferencesManager {
     private const val KEY_BOOKMARKED_BOOK_IDS = "bookmarked_book_ids"
     private const val KEY_NEW_BOOK_IDS = "new_book_ids"
     private const val KEY_STAGED_IMPORT_DISABLED = "staged_import_disabled"
+    private const val KEY_WINTERLAND_V1_7_APPLIED = "winterland_v1_7_applied"
     private const val PREFIX_BOOK_PAGE = "book_page_"
     private const val PREFIX_BOOK_PAGE_COUNT = "book_page_count_"
 
@@ -82,9 +83,17 @@ object PreferencesManager {
         getPrefs(context).edit().putString(KEY_RECENTLY_READ_LIST, trimmed.joinToString(",")).apply()
     }
 
-    // App Theme Mode (Winterland default for holiday release)
+    // App Theme Mode (Winterland default for v1.7 holiday release, applied once for existing users)
     fun getAppThemeMode(context: Context): AppThemeMode {
-        val name = getPrefs(context).getString(KEY_APP_THEME, AppThemeMode.CHRISTMAS.name)
+        val prefs = getPrefs(context)
+        if (!prefs.getBoolean(KEY_WINTERLAND_V1_7_APPLIED, false)) {
+            prefs.edit()
+                .putString(KEY_APP_THEME, AppThemeMode.CHRISTMAS.name)
+                .putBoolean(KEY_WINTERLAND_V1_7_APPLIED, true)
+                .apply()
+            return AppThemeMode.CHRISTMAS
+        }
+        val name = prefs.getString(KEY_APP_THEME, AppThemeMode.CHRISTMAS.name)
         return try {
             AppThemeMode.valueOf(name ?: AppThemeMode.CHRISTMAS.name)
         } catch (_: Exception) {
