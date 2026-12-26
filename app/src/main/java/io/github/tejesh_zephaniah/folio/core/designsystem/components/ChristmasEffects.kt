@@ -3,10 +3,6 @@ package io.github.tejesh_zephaniah.folio.core.designsystem.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -15,25 +11,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.tejesh_zephaniah.folio.data.model.Book
 import kotlinx.coroutines.delay
@@ -41,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -119,26 +125,6 @@ internal fun ChristmasAmbientBackground(
 ) {
     if (!visible) return
 
-    val transition = rememberInfiniteTransition(label = "ChristmasAmbient")
-    val swayPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "SwayPhase"
-    )
-    val bellPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "BellPhase"
-    )
-
     val snowflakes = remember {
         val rnd = Random(2026)
         List(36) { idx ->
@@ -155,11 +141,12 @@ internal fun ChristmasAmbientBackground(
         }
     }
     var frameTick by remember { mutableLongStateOf(0L) }
+    var swayPhase by remember { mutableLongStateOf(0L) } // stored via frameTick ms
 
     LaunchedEffect(visible) {
         var lastMs = System.currentTimeMillis()
         while (true) {
-            delay(33L)
+            delay(40L) // ~25fps: silky gentle snow & sway without 120Hz backdrop re-blur churn
             val nowMs = System.currentTimeMillis()
             val dt = ((nowMs - lastMs) / 1000f).coerceIn(0f, 0.08f)
             lastMs = nowMs
@@ -170,74 +157,166 @@ internal fun ChristmasAmbientBackground(
                     flake.x = (flake.x + 0.31f + flake.phase * 0.05f) % 1f
                 }
             }
+            swayPhase = nowMs
             frameTick = nowMs
         }
     }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        @Suppress("UNUSED_EXPRESSION")
-        frameTick
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val twoPi = (2.0 * PI).toFloat()
 
-        val w = size.width
-        val h = size.height
+                // Bake 1 soft bokeh snowflake sprite once
+                val flakeBmp = bakeToBitmap(48, 48, this) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0f to Color.White,
+                            0.5f to Color(0xFFD8F0FF).copy(alpha = 0.55f),
+                            1f to Color.Transparent,
+                            center = Offset(24f, 24f),
+                            radius = 24f
+                        ),
+                        radius = 24f,
+                        center = Offset(24f, 24f)
+                    )
+                }
 
-        // 1. Swaying snow-laden pine trees
-        val swayDeg = sin(swayPhase) * 1.6f
-        drawSculptedPineTree(
-            baseCenter = Offset(w * 0.09f, h * 0.895f),
-            height = h * 0.165f,
-            swayDegrees = swayDeg,
-            coreColor = Color(0xFF0E2922),
-            tipColor = Color(0xFF214A3E),
-            snowAlpha = 0.86f
-        )
-        drawSculptedPineTree(
-            baseCenter = Offset(w * 0.21f, h * 0.91f),
-            height = h * 0.11f,
-            swayDegrees = swayDeg * 0.72f,
-            coreColor = Color(0xFF13332A),
-            tipColor = Color(0xFF2A5849),
-            snowAlpha = 0.90f
-        )
-        drawSculptedPineTree(
-            baseCenter = Offset(w * 0.89f, h * 0.90f),
-            height = h * 0.175f,
-            swayDegrees = -swayDeg * 0.85f,
-            coreColor = Color(0xFF0D251F),
-            tipColor = Color(0xFF1F473B),
-            snowAlpha = 0.88f
-        )
-        drawSculptedPineTree(
-            baseCenter = Offset(w * 0.78f, h * 0.912f),
-            height = h * 0.105f,
-            swayDegrees = swayDeg * 0.65f,
-            coreColor = Color(0xFF123028),
-            tipColor = Color(0xFF254E41),
-            snowAlpha = 0.82f
-        )
+                // Bake the 4 pine trees once so 0 Path/Brush allocations occur per frame
+                data class BakedTree(
+                    val bmp: ImageBitmap,
+                    val left: Int,
+                    val top: Int,
+                    val wPx: Int,
+                    val hPx: Int,
+                    val pivot: Offset,
+                    val swayMul: Float
+                )
 
-        // 2. Ornate brushed-brass bell below status bar
-        drawOrnateBellCluster(anchor = Offset(w * 0.49f, 52.dp.toPx()), swingDeg = sin(bellPhase) * 5.2f)
+                fun bakeTree(
+                    cxFrac: Float,
+                    baseYFrac: Float,
+                    hFrac: Float,
+                    core: Color,
+                    tip: Color,
+                    snowA: Float,
+                    swayMul: Float
+                ): BakedTree {
+                    val treeH = (h * hFrac).coerceAtLeast(16f)
+                    val treeW = (treeH * 0.72f).coerceAtLeast(16f)
+                    val bw = treeW.roundToInt()
+                    val bh = (treeH * 1.06f).roundToInt()
+                    val bmp = bakeToBitmap(bw, bh, this) {
+                        drawSculptedPineTree(
+                            baseCenter = Offset(bw * 0.5f, bh * 0.96f),
+                            height = treeH,
+                            swayDegrees = 0f,
+                            coreColor = core,
+                            tipColor = tip,
+                            snowAlpha = snowA
+                        )
+                    }
+                    val cx = w * cxFrac
+                    val by = h * baseYFrac
+                    return BakedTree(
+                        bmp = bmp,
+                        left = (cx - bw * 0.5f).roundToInt(),
+                        top = (by - bh * 0.96f).roundToInt(),
+                        wPx = bw,
+                        hPx = bh,
+                        pivot = Offset(cx, by),
+                        swayMul = swayMul
+                    )
+                }
 
-        // 3. Clearly visible soft-feathered bokeh snowflakes
-        for (flake in snowflakes) {
-            val driftX = sin(swayPhase + flake.phase) * flake.driftAmp
-            val cx = ((flake.x + driftX + 1f) % 1f) * w
-            val cy = flake.y * h
-            val r = flake.radiusDp.dp.toPx()
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to Color.White.copy(alpha = flake.alpha),
-                    0.5f to Color(0xFFD8F0FF).copy(alpha = flake.alpha * 0.55f),
-                    1f to Color.Transparent,
-                    center = Offset(cx, cy),
-                    radius = r * 1.9f
-                ),
-                radius = r * 1.9f,
-                center = Offset(cx, cy)
-            )
-        }
+                val trees = listOf(
+                    bakeTree(0.09f, 0.895f, 0.165f, Color(0xFF0E2922), Color(0xFF214A3E), 0.86f, 1f),
+                    bakeTree(0.21f, 0.91f, 0.11f, Color(0xFF13332A), Color(0xFF2A5849), 0.90f, 0.72f),
+                    bakeTree(0.89f, 0.90f, 0.175f, Color(0xFF0D251F), Color(0xFF1F473B), 0.88f, -0.85f),
+                    bakeTree(0.78f, 0.912f, 0.105f, Color(0xFF123028), Color(0xFF254E41), 0.82f, 0.65f)
+                )
+
+                // Bake static bell branches/bow + swinging brass bell dome separately
+                val bellAnchor = Offset(w * 0.49f, 52.dp.toPx())
+                val bellBoxW = (64.dp.toPx()).roundToInt().coerceAtLeast(32)
+                val bellBoxH = (52.dp.toPx()).roundToInt().coerceAtLeast(32)
+                val bellOrigin = Offset(bellBoxW * 0.5f, 14.dp.toPx())
+                val bellStaticBmp = bakeToBitmap(bellBoxW, bellBoxH, this) {
+                    drawOrnateBellBranchesAndBow(anchor = bellOrigin)
+                }
+                val bellDomeBmp = bakeToBitmap(bellBoxW, bellBoxH, this) {
+                    drawOrnateBellDome(anchor = bellOrigin)
+                }
+                val bellLeft = (bellAnchor.x - bellOrigin.x).roundToInt()
+                val bellTop = (bellAnchor.y - bellOrigin.y).roundToInt()
+
+                onDrawBehind {
+                    val nowMs = frameTick
+                    val swayAngle = ((nowMs % 6000L) / 6000f) * twoPi
+                    val bellAngle = ((nowMs % 4000L) / 4000f) * twoPi
+                    val swayDeg = sin(swayAngle) * 1.6f
+
+                    for (t in trees) {
+                        rotate(degrees = swayDeg * t.swayMul, pivot = t.pivot) {
+                            drawImage(
+                                image = t.bmp,
+                                dstOffset = IntOffset(t.left, t.top),
+                                dstSize = IntSize(t.wPx, t.hPx)
+                            )
+                        }
+                    }
+
+                    rotate(degrees = sin(bellAngle) * 5.2f, pivot = bellAnchor) {
+                        drawImage(
+                            image = bellDomeBmp,
+                            dstOffset = IntOffset(bellLeft, bellTop),
+                            dstSize = IntSize(bellBoxW, bellBoxH)
+                        )
+                    }
+                    drawImage(
+                        image = bellStaticBmp,
+                        dstOffset = IntOffset(bellLeft, bellTop),
+                        dstSize = IntSize(bellBoxW, bellBoxH)
+                    )
+
+                    for (flake in snowflakes) {
+                        val driftX = sin(swayAngle + flake.phase) * flake.driftAmp
+                        val cx = ((flake.x + driftX + 1f) % 1f) * w
+                        val cy = flake.y * h
+                        val rPx = flake.radiusDp.dp.toPx() * 1.9f
+                        val dPx = (rPx * 2f).roundToInt().coerceAtLeast(2)
+                        drawImage(
+                            image = flakeBmp,
+                            dstOffset = IntOffset((cx - rPx).roundToInt(), (cy - rPx).roundToInt()),
+                            dstSize = IntSize(dPx, dPx),
+                            alpha = flake.alpha
+                        )
+                    }
+                }
+            }
+    )
+}
+
+private inline fun bakeToBitmap(
+    widthPx: Int,
+    heightPx: Int,
+    density: Density,
+    crossinline draw: DrawScope.() -> Unit
+): ImageBitmap {
+    val bmp = ImageBitmap(widthPx.coerceAtLeast(1), heightPx.coerceAtLeast(1))
+    val canvas = ComposeCanvas(bmp)
+    CanvasDrawScope().draw(
+        density = density,
+        layoutDirection = LayoutDirection.Ltr,
+        canvas = canvas,
+        size = Size(widthPx.toFloat(), heightPx.toFloat())
+    ) {
+        draw()
     }
+    return bmp
 }
 
 private fun DrawScope.drawSculptedPineTree(
@@ -304,7 +383,7 @@ private fun DrawScope.drawSculptedPineTree(
     }
 }
 
-private fun DrawScope.drawOrnateBellCluster(anchor: Offset, swingDeg: Float) {
+private fun DrawScope.drawOrnateBellBranchesAndBow(anchor: Offset) {
     val pineDark = Color(0xFF1E4A39)
     val pineLight = Color(0xFF347359)
     for (dir in listOf(-1f, 1f)) {
@@ -317,49 +396,6 @@ private fun DrawScope.drawOrnateBellCluster(anchor: Offset, swingDeg: Float) {
         }
     }
 
-    rotate(degrees = swingDeg, pivot = anchor) {
-        val bellTop = anchor.y + 4.dp.toPx()
-        val bellW = 13.dp.toPx()
-        val bellH = 14.dp.toPx()
-        val dome = Path().apply {
-            moveTo(anchor.x - bellW * 0.36f, bellTop + bellH * 0.14f)
-            quadraticTo(anchor.x, bellTop - bellH * 0.16f, anchor.x + bellW * 0.36f, bellTop + bellH * 0.14f)
-            cubicTo(
-                anchor.x + bellW * 0.48f, bellTop + bellH * 0.62f,
-                anchor.x + bellW * 0.72f, bellTop + bellH * 0.84f,
-                anchor.x + bellW * 0.78f, bellTop + bellH
-            )
-            lineTo(anchor.x - bellW * 0.78f, bellTop + bellH)
-            cubicTo(
-                anchor.x - bellW * 0.72f, bellTop + bellH * 0.84f,
-                anchor.x - bellW * 0.48f, bellTop + bellH * 0.62f,
-                anchor.x - bellW * 0.36f, bellTop + bellH * 0.14f
-            )
-            close()
-        }
-        drawPath(dome, Color(0x45000000), style = Stroke(width = 2.dp.toPx()))
-        drawPath(
-            dome,
-            Brush.horizontalGradient(
-                0f to Color(0xFF9C6919),
-                0.28f to Color(0xFFFFE7A3),
-                0.48f to Color(0xFFE7B657),
-                0.82f to Color(0xFF8C5810),
-                1f to Color(0xFFC98F2C),
-                startX = anchor.x - bellW * 0.8f,
-                endX = anchor.x + bellW * 0.8f
-            )
-        )
-        drawCircle(Color(0xFFF6D27C), radius = 2.2.dp.toPx(), center = Offset(anchor.x, bellTop + bellH + 1.2.dp.toPx()))
-        drawLine(
-            color = Color.White.copy(alpha = 0.68f),
-            start = Offset(anchor.x - bellW * 0.24f, bellTop + bellH * 0.26f),
-            end = Offset(anchor.x - bellW * 0.36f, bellTop + bellH * 0.82f),
-            strokeWidth = 1.4.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-    }
-
     val bowW = 9.dp.toPx()
     val bowH = 5.5.dp.toPx()
     rotate(-18f, anchor) {
@@ -369,6 +405,49 @@ private fun DrawScope.drawOrnateBellCluster(anchor: Offset, swingDeg: Float) {
         drawOval(Color(0xFF8C1016), Offset(anchor.x + bowW * 0.15f, anchor.y - bowH * 0.55f), Size(bowW, bowH))
     }
     drawCircle(Color(0xFFB31A22), 2.8.dp.toPx(), anchor)
+}
+
+private fun DrawScope.drawOrnateBellDome(anchor: Offset) {
+    val bellTop = anchor.y + 4.dp.toPx()
+    val bellW = 13.dp.toPx()
+    val bellH = 14.dp.toPx()
+    val dome = Path().apply {
+        moveTo(anchor.x - bellW * 0.36f, bellTop + bellH * 0.14f)
+        quadraticTo(anchor.x, bellTop - bellH * 0.16f, anchor.x + bellW * 0.36f, bellTop + bellH * 0.14f)
+        cubicTo(
+            anchor.x + bellW * 0.48f, bellTop + bellH * 0.62f,
+            anchor.x + bellW * 0.72f, bellTop + bellH * 0.84f,
+            anchor.x + bellW * 0.78f, bellTop + bellH
+        )
+        lineTo(anchor.x - bellW * 0.78f, bellTop + bellH)
+        cubicTo(
+            anchor.x - bellW * 0.72f, bellTop + bellH * 0.84f,
+            anchor.x - bellW * 0.48f, bellTop + bellH * 0.62f,
+            anchor.x - bellW * 0.36f, bellTop + bellH * 0.14f
+        )
+        close()
+    }
+    drawPath(dome, Color(0x45000000), style = Stroke(width = 2.dp.toPx()))
+    drawPath(
+        dome,
+        Brush.horizontalGradient(
+            0f to Color(0xFF9C6919),
+            0.28f to Color(0xFFFFE7A3),
+            0.48f to Color(0xFFE7B657),
+            0.82f to Color(0xFF8C5810),
+            1f to Color(0xFFC98F2C),
+            startX = anchor.x - bellW * 0.8f,
+            endX = anchor.x + bellW * 0.8f
+        )
+    )
+    drawCircle(Color(0xFFF6D27C), radius = 2.2.dp.toPx(), center = Offset(anchor.x, bellTop + bellH + 1.2.dp.toPx()))
+    drawLine(
+        color = Color.White.copy(alpha = 0.68f),
+        start = Offset(anchor.x - bellW * 0.24f, bellTop + bellH * 0.26f),
+        end = Offset(anchor.x - bellW * 0.36f, bellTop + bellH * 0.82f),
+        strokeWidth = 1.4.dp.toPx(),
+        cap = StrokeCap.Round
+    )
 }
 
 /**
@@ -404,6 +483,8 @@ internal class ChristmasDockSnowState {
     }
     val puffs = Array(24) { SnowPuff() }
     private var nextPuff = 0
+    var wakeTick by mutableIntStateOf(0)
+        private set
 
     fun disturb(normX: Float, velocityX: Float = 0f, radius: Float = 0.15f, isSlide: Boolean = false) {
         val clamped = normX.coerceIn(0f, 1f)
@@ -420,6 +501,7 @@ internal class ChristmasDockSnowState {
                 }
             }
         }
+        wakeTick++
     }
 
     private fun spawnPuff(normX: Float, velocityX: Float, strength: Float) {
@@ -461,7 +543,8 @@ internal fun ChristmasDockSnowOverlay(
     modifier: Modifier = Modifier
 ) {
     var tick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(state) {
+    val snowPath = remember { Path() }
+    LaunchedEffect(state, state.wakeTick) {
         var lastMs = System.currentTimeMillis()
         while (true) {
             val hasPuffs = state.puffs.any { it.active }
@@ -469,8 +552,9 @@ internal fun ChristmasDockSnowOverlay(
             val nowMs = System.currentTimeMillis()
             val dt = ((nowMs - lastMs) / 1000f).coerceIn(0f, 0.2f)
             lastMs = nowMs
-            state.step(dt)
+            val active = state.step(dt)
             tick = nowMs
+            if (!active) break // zero idle CPU/GPU redraws once snow is full
         }
     }
 
@@ -481,48 +565,44 @@ internal fun ChristmasDockSnowOverlay(
         val w = size.width
         val h = size.height
         val segs = state.count
-        val segW = w / segs
         val maxThickness = 6.4.dp.toPx()
 
         val pad = 10.dp.toPx()
         val usable = (w - pad * 2f).coerceAtLeast(1f)
-        val stepW = usable / segs
 
-        val snowPath = Path().apply {
-            val firstX = pad
-            moveTo(firstX, capsuleTopY(firstX, w, h) + 0.6.dp.toPx())
-            for (i in 0 until segs) {
-                val f = (i + 0.5f) / segs
-                val sx = pad + f * usable
-                val amt = state.columns[i]
-                val endTaper = sin(f * PI).toFloat().coerceIn(0f, 1f)
-                val ripple = 0.84f + 0.16f * sin(i * 1.9f + 0.5f)
-                val crestLift = amt * maxThickness * 0.62f * endTaper * ripple
-                val y = capsuleTopY(sx, w, h) - crestLift
-                if (i == 0) lineTo(sx, y)
-                else {
-                    val pf = (i - 0.5f) / segs
-                    val px = pad + pf * usable
-                    val pAmt = state.columns[i - 1]
-                    val pTaper = sin(pf * PI).toFloat().coerceIn(0f, 1f)
-                    val pRipple = 0.84f + 0.16f * sin((i - 1) * 1.9f + 0.5f)
-                    val py = capsuleTopY(px, w, h) - pAmt * maxThickness * 0.62f * pTaper * pRipple
-                    quadraticTo((px + sx) * 0.5f, (py + y) * 0.5f, sx, y)
-                }
+        snowPath.reset()
+        val firstX = pad
+        snowPath.moveTo(firstX, capsuleTopY(firstX, w, h) + 0.6.dp.toPx())
+        for (i in 0 until segs) {
+            val f = (i + 0.5f) / segs
+            val sx = pad + f * usable
+            val amt = state.columns[i]
+            val endTaper = sin(f * PI).toFloat().coerceIn(0f, 1f)
+            val ripple = 0.84f + 0.16f * sin(i * 1.9f + 0.5f)
+            val crestLift = amt * maxThickness * 0.62f * endTaper * ripple
+            val y = capsuleTopY(sx, w, h) - crestLift
+            if (i == 0) snowPath.lineTo(sx, y)
+            else {
+                val pf = (i - 0.5f) / segs
+                val px = pad + pf * usable
+                val pAmt = state.columns[i - 1]
+                val pTaper = sin(pf * PI).toFloat().coerceIn(0f, 1f)
+                val pRipple = 0.84f + 0.16f * sin((i - 1) * 1.9f + 0.5f)
+                val py = capsuleTopY(px, w, h) - pAmt * maxThickness * 0.62f * pTaper * pRipple
+                snowPath.quadraticTo((px + sx) * 0.5f, (py + y) * 0.5f, sx, y)
             }
-            val lastX = w - pad
-            lineTo(lastX, capsuleTopY(lastX, w, h) + 0.6.dp.toPx())
-            // Curved 3D bottom lip dipping gently into the top edge of the glass dock
-            for (i in segs - 1 downTo 0) {
-                val f = (i + 0.5f) / segs
-                val sx = pad + f * usable
-                val amt = state.columns[i]
-                val endTaper = sin(f * PI).toFloat().coerceIn(0f, 1f)
-                val drop = amt * maxThickness * 0.68f * endTaper * (0.86f + 0.14f * cos(i * 2.1f))
-                lineTo(sx, capsuleTopY(sx, w, h) + drop)
-            }
-            close()
         }
+        val lastX = w - pad
+        snowPath.lineTo(lastX, capsuleTopY(lastX, w, h) + 0.6.dp.toPx())
+        for (i in segs - 1 downTo 0) {
+            val f = (i + 0.5f) / segs
+            val sx = pad + f * usable
+            val amt = state.columns[i]
+            val endTaper = sin(f * PI).toFloat().coerceIn(0f, 1f)
+            val drop = amt * maxThickness * 0.68f * endTaper * (0.86f + 0.14f * cos(i * 2.1f))
+            snowPath.lineTo(sx, capsuleTopY(sx, w, h) + drop)
+        }
+        snowPath.close()
 
         // Soft ambient shadow cast onto glass right below snow crest (3D thickness, zero dark outline)
         translate(0f, 1.8.dp.toPx()) {
@@ -688,37 +768,57 @@ internal fun ChristmasBookCoverHost(
         }
     }
 
-    val t = openAnim.value
-    val shakeRotation = if (winterState.kind == BookWinterKind.SNOW && isAnimatingOpen) {
-        sin(t * 5f * PI).toFloat() * (1f - t) * 4.5f
-    } else {
-        0f
-    }
-    val giftPopScale = if (winterState.kind == BookWinterKind.GIFT && isAnimatingOpen) {
-        1f + sin(t * PI).toFloat() * 0.04f
-    } else {
-        1f
-    }
+    val bookSeed = remember(book.id) { book.id.hashCode() }
 
     Box(
         modifier = modifier.graphicsLayer {
-            rotationZ = shakeRotation
-            scaleX = giftPopScale
-            scaleY = giftPopScale
+            val t = openAnim.value
+            rotationZ = if (winterState.kind == BookWinterKind.SNOW && t > 0f) {
+                sin(t * 5f * PI).toFloat() * (1f - t) * 4.5f
+            } else {
+                0f
+            }
+            val s = if (winterState.kind == BookWinterKind.GIFT && t > 0f) {
+                1f + sin(t * PI).toFloat() * 0.04f
+            } else {
+                1f
+            }
+            scaleX = s
+            scaleY = s
         }
     ) {
         content(triggerTap)
 
         if (winterState.kind != BookWinterKind.WARM) {
-            val bookSeed = remember(book.id) { book.id.hashCode() }
-            Canvas(modifier = Modifier.matchParentSize()) {
-                when (winterState.kind) {
-                    BookWinterKind.GIFT -> drawVelvetGiftRibbonOverlay(progress = t)
-                    BookWinterKind.FROST -> drawFrostCrackOverlay(intensity = winterState.intensity, progress = t)
-                    BookWinterKind.SNOW -> drawSnowShakeOverlay(intensity = winterState.intensity, progress = t, seed = bookSeed)
-                    BookWinterKind.WARM -> Unit
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithCache {
+                        val bw = size.width.roundToInt().coerceAtLeast(1)
+                        val bh = size.height.roundToInt().coerceAtLeast(1)
+                        val restingBmp = bakeToBitmap(bw, bh, this) {
+                            when (winterState.kind) {
+                                BookWinterKind.GIFT -> drawVelvetGiftRibbonOverlay(progress = 0f)
+                                BookWinterKind.FROST -> drawFrostCrackOverlay(intensity = winterState.intensity, progress = 0f)
+                                BookWinterKind.SNOW -> drawSnowShakeOverlay(intensity = winterState.intensity, progress = 0f, seed = bookSeed)
+                                BookWinterKind.WARM -> Unit
+                            }
+                        }
+                        onDrawBehind {
+                            val t = openAnim.value
+                            if (t <= 0.001f) {
+                                drawImage(restingBmp)
+                            } else {
+                                when (winterState.kind) {
+                                    BookWinterKind.GIFT -> drawVelvetGiftRibbonOverlay(progress = t)
+                                    BookWinterKind.FROST -> drawFrostCrackOverlay(intensity = winterState.intensity, progress = t)
+                                    BookWinterKind.SNOW -> drawSnowShakeOverlay(intensity = winterState.intensity, progress = t, seed = bookSeed)
+                                    BookWinterKind.WARM -> Unit
+                                }
+                            }
+                        }
+                    }
+            )
         }
     }
 }
