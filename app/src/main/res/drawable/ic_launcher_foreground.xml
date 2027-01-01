@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:filter="true"
-    android:gravity="fill"
-    android:src="@drawable/folio_launcher_art" />
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="7%">
+    <bitmap
+        android:filter="true"
+        android:gravity="fill"
+        android:src="@drawable/folio_launcher_art" />
+</inset>
