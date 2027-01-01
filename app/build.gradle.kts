@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.tejesh_zephaniah.folio"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.7"
+        versionCode = 5
+        versionName = "1.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

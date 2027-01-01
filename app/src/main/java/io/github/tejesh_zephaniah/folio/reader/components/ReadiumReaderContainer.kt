@@ -1,6 +1,9 @@
 package io.github.tejesh_zephaniah.folio.reader.components
 
 import android.content.Context
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
 import android.view.ActionMode
@@ -61,6 +64,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.tejesh_zephaniah.folio.core.FolioWebView
 import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
+import org.readium.adapter.pdfium.navigator.PdfiumPreferences
+import org.readium.adapter.pdfium.navigator.PdfiumSettings
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.OverflowableNavigator
@@ -72,8 +77,10 @@ import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.pdf.PdfNavigatorFragment
+import org.readium.r2.navigator.preferences.Axis
 import org.readium.r2.navigator.preferences.Color as ReadiumColor
 import org.readium.r2.navigator.preferences.ColumnCount
+import org.readium.r2.navigator.preferences.Fit
 import org.readium.r2.navigator.preferences.Spread
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.shared.publication.Link
@@ -90,6 +97,7 @@ class ReadiumController(
 ) {
     var navigator: OverflowableNavigator? = null
     var epubFragment: EpubNavigatorFragment? = null
+    var pdfFragment: PdfNavigatorFragment<PdfiumSettings, PdfiumPreferences>? = null
     var positions: List<Locator> = emptyList()
     internal var epubPageCurl: EpubPageCurl? = null
     internal val renderedPages = MutableStateFlow<EpubRenderedPages?>(null)
@@ -180,12 +188,26 @@ class ReadiumController(
     }
 
     fun applyTheme(themeMode: ReaderThemeMode, fontScale: Double) {
+        if (isPdf) {
+            applyPdfTheme(pdfFragment?.view, themeMode)
+            return
+        }
         val frag = epubFragment ?: return
         if (!frag.isAdded || frag.isDetached || frag.activity == null) return
         try {
             frag.submitPreferences(epubPreferences(themeMode, fontScale))
         } catch (e: Exception) {
             android.util.Log.w("ReadiumController", "Could not apply theme: ${e.message}")
+        }
+    }
+
+    fun applyPdfScrollDirection(vertical: Boolean) {
+        val frag = pdfFragment ?: return
+        if (!frag.isAdded || frag.isDetached || frag.activity == null) return
+        try {
+            frag.submitPreferences(pdfPreferences(vertical))
+        } catch (e: Exception) {
+            android.util.Log.w("ReadiumController", "Could not apply PDF scroll direction: ${e.message}")
         }
     }
 }
@@ -197,6 +219,7 @@ fun ReadiumReaderContainer(
     initialLocatorJson: String?,
     readerTheme: ReaderThemeMode,
     fontScale: Double,
+    pdfVerticalScroll: Boolean = false,
     onLocatorChanged: suspend (Locator) -> Unit,
     onCenterTap: () -> Unit,
     onControllerReady: (ReadiumController) -> Unit,
@@ -204,6 +227,7 @@ fun ReadiumReaderContainer(
     onRemoveHighlights: (Set<String>) -> Unit,
     onHighlightedPassageTapped: (String) -> Unit,
     onCloseReader: () -> Unit = {},
+    onPdfZooming: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -215,15 +239,23 @@ fun ReadiumReaderContainer(
     val viewport = remember(bookFile) { MutableStateFlow(IntSize.Zero) }
     val latestTheme by rememberUpdatedState(readerTheme)
     val latestFontScale by rememberUpdatedState(fontScale)
+    val latestPdfVerticalScroll by rememberUpdatedState(pdfVerticalScroll)
     val latestLocatorChanged by rememberUpdatedState(onLocatorChanged)
     val latestCenterTap by rememberUpdatedState(onCenterTap)
     val latestControllerReady by rememberUpdatedState(onControllerReady)
     val latestHighlightRequested by rememberUpdatedState(onHighlightRequested)
     val latestRemoveHighlights by rememberUpdatedState(onRemoveHighlights)
     val latestHighlightedPassageTapped by rememberUpdatedState(onHighlightedPassageTapped)
+    val latestPdfZooming by rememberUpdatedState(onPdfZooming)
 
     LaunchedEffect(controller, readerTheme, fontScale) {
         controller?.applyTheme(readerTheme, fontScale)
+    }
+
+    LaunchedEffect(controller, pdfVerticalScroll) {
+        if (controller?.isPdf == true) {
+            controller?.applyPdfScrollDirection(pdfVerticalScroll)
+        }
     }
 
     val hostView = frame
@@ -266,13 +298,17 @@ fun ReadiumReaderContainer(
                 val navigator: OverflowableNavigator
                 if (loaded.isPdf) {
                     val factory = PdfNavigatorFragment.createFactory(
-                        publication = loaded.publication,
-                        initialLocator = initialLocator,
-                        pdfEngineProvider = PdfiumEngineProvider()
+                        loaded.publication,
+                        initialLocator,
+                        pdfPreferences(latestPdfVerticalScroll),
+                        null,
+                        PdfiumEngineProvider()
                     )
+                    @Suppress("UNCHECKED_CAST")
                     val pdf = factory.instantiate(
                         activity.classLoader, PdfNavigatorFragment::class.java.name
-                    ) as PdfNavigatorFragment<*, *>
+                    ) as PdfNavigatorFragment<PdfiumSettings, PdfiumPreferences>
+                    loaded.pdfFragment = pdf
                     fragment = pdf
                     navigator = pdf
                 } else {
@@ -314,6 +350,14 @@ fun ReadiumReaderContainer(
                 fragmentManager.commitNow {
                     setReorderingAllowed(true)
                     add(host, fragment, tag)
+                }
+                if (loaded.isPdf) {
+                    applyPdfSeparatorBackground(fragment.view)
+                    applyPdfTheme(fragment.view, latestTheme)
+                    fragment.view?.post {
+                        applyPdfSeparatorBackground(fragment.view)
+                        applyPdfTheme(fragment.view, latestTheme)
+                    }
                 }
                 if (fragment is EpubNavigatorFragment) {
                     fragment.addDecorationListener("highlights", object : DecorableNavigator.Listener {
@@ -419,7 +463,16 @@ fun ReadiumReaderContainer(
                         }
                     }.apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
                 } else {
-                    container
+                    object : FrameLayout(ctx) {
+                        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                            if (ev.pointerCount >= 2) {
+                                latestPdfZooming()
+                            }
+                            return super.dispatchTouchEvent(ev)
+                        }
+                    }.apply {
+                        addView(container, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                    }
                 }
             }
         )
@@ -466,6 +519,57 @@ fun ReadiumReaderContainer(
                 }
             }
 
+        }
+    }
+}
+
+private fun pdfPreferences(vertical: Boolean): PdfiumPreferences = PdfiumPreferences(
+    fit = Fit.WIDTH,
+    pageSpacing = if (vertical) 4.0 else 0.0,
+    scroll = vertical,
+    scrollAxis = if (vertical) Axis.VERTICAL else Axis.HORIZONTAL
+)
+
+private fun applyPdfSeparatorBackground(view: View?) {
+    val root = view ?: return
+    val separatorTint = android.graphics.Color.rgb(0xE2, 0xE4, 0xE8)
+    root.setBackgroundColor(separatorTint)
+    if (root is android.view.ViewGroup) {
+        for (i in 0 until root.childCount) {
+            applyPdfSeparatorBackground(root.getChildAt(i))
+        }
+    }
+}
+
+private fun applyPdfTheme(view: View?, theme: ReaderThemeMode) {
+    val target = view ?: return
+    when (theme) {
+        ReaderThemeMode.PURE_WHITE -> target.setLayerType(View.LAYER_TYPE_NONE, null)
+        ReaderThemeMode.WARM_PAPER -> {
+            val matrix = ColorMatrix().apply { setScale(249f / 255f, 247f / 255f, 243f / 255f, 1f) }
+            target.setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply {
+                colorFilter = ColorMatrixColorFilter(matrix)
+            })
+        }
+        ReaderThemeMode.SEPIA -> {
+            val matrix = ColorMatrix().apply { setScale(244f / 255f, 236f / 255f, 216f / 255f, 1f) }
+            target.setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply {
+                colorFilter = ColorMatrixColorFilter(matrix)
+            })
+        }
+        ReaderThemeMode.DARK -> {
+            // Luminance-preserving invert: white -> #18181A, black -> #E2E0D8
+            val invert = ColorMatrix(
+                floatArrayOf(
+                    -0.80f, 0f, 0f, 0f, 226f,
+                    0f, -0.79f, 0f, 0f, 224f,
+                    0f, 0f, -0.76f, 0f, 216f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+            target.setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply {
+                colorFilter = ColorMatrixColorFilter(invert)
+            })
         }
     }
 }

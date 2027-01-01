@@ -42,6 +42,9 @@ object PreferencesManager {
     private const val KEY_NEW_BOOK_IDS = "new_book_ids"
     private const val KEY_STAGED_IMPORT_DISABLED = "staged_import_disabled"
     private const val KEY_WINTERLAND_V1_7_APPLIED = "winterland_v1_7_applied"
+    private const val KEY_PREV_APP_THEME = "prev_app_theme_mode"
+    private const val KEY_POST_HOLIDAY_V1_8_APPLIED = "post_holiday_v1_8_applied"
+    private const val KEY_PDF_VERTICAL_SCROLL = "pdf_vertical_scroll"
     private const val PREFIX_BOOK_PAGE = "book_page_"
     private const val PREFIX_BOOK_PAGE_COUNT = "book_page_count_"
 
@@ -83,26 +86,42 @@ object PreferencesManager {
         getPrefs(context).edit().putString(KEY_RECENTLY_READ_LIST, trimmed.joinToString(",")).apply()
     }
 
-    // App Theme Mode (Winterland default for v1.7 holiday release, applied once for existing users)
+    // App Theme Mode (restores previous/system default for v1.8 while keeping Winterland selectable)
     fun getAppThemeMode(context: Context): AppThemeMode {
         val prefs = getPrefs(context)
-        if (!prefs.getBoolean(KEY_WINTERLAND_V1_7_APPLIED, false)) {
+        if (!prefs.getBoolean(KEY_POST_HOLIDAY_V1_8_APPLIED, false)) {
+            val currentName = prefs.getString(KEY_APP_THEME, null)
+            val prevName = prefs.getString(KEY_PREV_APP_THEME, null)
+            val restored = if (currentName == null || currentName == AppThemeMode.CHRISTMAS.name) {
+                runCatching { AppThemeMode.valueOf(prevName ?: AppThemeMode.SYSTEM.name) }
+                    .getOrDefault(AppThemeMode.SYSTEM)
+            } else {
+                runCatching { AppThemeMode.valueOf(currentName) }
+                    .getOrDefault(AppThemeMode.SYSTEM)
+            }
             prefs.edit()
-                .putString(KEY_APP_THEME, AppThemeMode.CHRISTMAS.name)
-                .putBoolean(KEY_WINTERLAND_V1_7_APPLIED, true)
+                .putString(KEY_APP_THEME, restored.name)
+                .putBoolean(KEY_POST_HOLIDAY_V1_8_APPLIED, true)
                 .apply()
-            return AppThemeMode.CHRISTMAS
+            return restored
         }
-        val name = prefs.getString(KEY_APP_THEME, AppThemeMode.CHRISTMAS.name)
+        val name = prefs.getString(KEY_APP_THEME, AppThemeMode.SYSTEM.name)
         return try {
-            AppThemeMode.valueOf(name ?: AppThemeMode.CHRISTMAS.name)
+            AppThemeMode.valueOf(name ?: AppThemeMode.SYSTEM.name)
         } catch (_: Exception) {
-            AppThemeMode.CHRISTMAS
+            AppThemeMode.SYSTEM
         }
     }
 
     fun setAppThemeMode(context: Context, mode: AppThemeMode) {
-        getPrefs(context).edit().putString(KEY_APP_THEME, mode.name).apply()
+        getPrefs(context).edit().apply {
+            putString(KEY_APP_THEME, mode.name)
+            putBoolean(KEY_POST_HOLIDAY_V1_8_APPLIED, true)
+            if (mode != AppThemeMode.CHRISTMAS) {
+                putString(KEY_PREV_APP_THEME, mode.name)
+            }
+            apply()
+        }
     }
 
     // Reader Theme Mode (Warm Paper / Sepia / Dark / White)
@@ -125,6 +144,13 @@ object PreferencesManager {
 
     fun setReaderThemeMode(context: Context, mode: ReaderThemeMode) {
         getPrefs(context).edit().putString(KEY_READER_THEME, mode.name).apply()
+    }
+
+    fun isPdfVerticalScroll(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_PDF_VERTICAL_SCROLL, false)
+
+    fun setPdfVerticalScroll(context: Context, vertical: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_PDF_VERTICAL_SCROLL, vertical).apply()
     }
 
     fun isBookmarked(context: Context, bookId: String): Boolean =

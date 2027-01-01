@@ -171,6 +171,10 @@ fun ReaderScreen(
         mutableStateOf(PreferencesManager.getReaderThemeMode(context))
     }
     var textStep by remember { mutableIntStateOf(PreferencesManager.getReaderTextStep(context)) }
+    var pdfVerticalScroll by remember {
+        mutableStateOf(PreferencesManager.isPdfVerticalScroll(context))
+    }
+    val isPdfBook = importedBook?.fileType.equals("pdf", ignoreCase = true) || readiumController?.isPdf == true
 
     // Overlays & Sheets visibility
     var areControlsVisible by remember(book.id) { mutableStateOf(true) }
@@ -292,6 +296,7 @@ fun ReaderScreen(
                     initialLocatorJson = importedBook.lastLocatorJson,
                     readerTheme = readerTheme,
                     fontScale = readerTextScales[textStep],
+                    pdfVerticalScroll = pdfVerticalScroll,
                     onLocatorChanged = { loc ->
                         val ctrl = readiumController
                         val page = ctrl?.pageOf(loc)
@@ -329,9 +334,20 @@ fun ReaderScreen(
                         if (savedHighlights.any { it.id == id }) highlightToRemove = id
                     },
                     onCloseReader = onNavigateBack,
+                    onPdfZooming = {
+                        areControlsVisible = false
+                        isThemeMenuVisible = false
+                        isHighlightPickerVisible = false
+                        isBookmarksSheetVisible = false
+                        isSearchSheetVisible = false
+                        isTocSheetVisible = false
+                    },
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = topClearance, bottom = bottomClearance)
+                        .then(
+                            if (isPdfBook) Modifier
+                            else Modifier.padding(top = topClearance, bottom = bottomClearance)
+                        )
                         .clipToBounds()
                 )
             } else if (isResolvingBook) {
@@ -377,6 +393,7 @@ fun ReaderScreen(
                 bookTitle = book.title,
                 visible = areControlsVisible,
                 isBookmarked = isBookmarked,
+                isPdf = isPdfBook,
                 onCloseClick = onNavigateBack,
                 onSearchClick = { isSearchSheetVisible = true },
                 onTocClick = { isTocSheetVisible = true },
@@ -422,6 +439,11 @@ fun ReaderScreen(
                         onTextStepChange = { step ->
                             textStep = step
                             PreferencesManager.setReaderTextStep(context, step)
+                        },
+                        isPdfVerticalScroll = pdfVerticalScroll.takeIf { isPdfBook },
+                        onPdfScrollDirectionChange = { vertical ->
+                            pdfVerticalScroll = vertical
+                            PreferencesManager.setPdfVerticalScroll(context, vertical)
                         }
                     )
                 }
